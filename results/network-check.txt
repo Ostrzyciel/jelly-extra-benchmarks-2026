@@ -1,0 +1,43 @@
+== free
+PING jellybench-iperf-server (<receiver>) 56(84) bytes of data.
+
+--- jellybench-iperf-server ping statistics ---
+20 packets transmitted, 20 received, 0% packet loss, time 3951ms
+rtt min/avg/max/mdev = 0.040/0.062/0.092/0.017 ms
+Connecting to host jellybench-iperf-server, port 5201
+[  5] local <sender> port 49260 connected to <receiver> port 5201
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec  8.15 GBytes  69923 Mbits/sec    0   1.03 MBytes       (omitted)
+[  5]   0.03-0.97   sec  7.67 GBytes  65815 Mbits/sec    0   1.03 MBytes       
+[  5]   0.97-1.97   sec  7.47 GBytes  64147 Mbits/sec    0   1.03 MBytes       
+[  5]   1.97-2.97   sec  7.38 GBytes  63449 Mbits/sec    0   1.03 MBytes       
+[  5]   2.97-3.97   sec  7.38 GBytes  63406 Mbits/sec    0   1.03 MBytes       
+[  5]   3.97-4.97   sec  7.48 GBytes  64282 Mbits/sec    0   1.03 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-4.97   sec  37.9 GBytes  65498 Mbits/sec    0             sender
+[  5]   0.00-5.00   sec  38.1 GBytes  65517 Mbits/sec                  receiver
+
+iperf Done.
+qdisc netem 8065: root refcnt 21 limit 400 delay 20ms rate 100Mbit
+== slowed
+PING jellybench-iperf-server (<receiver>) 56(84) bytes of data.
+
+--- jellybench-iperf-server ping statistics ---
+20 packets transmitted, 20 received, 0% packet loss, time 3819ms
+rtt min/avg/max/mdev = 20.031/20.395/20.666/0.180 ms
+Connecting to host jellybench-iperf-server, port 5201
+[  5] local <sender> port 38964 connected to <receiver> port 5201
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec  13.8 MBytes   115 Mbits/sec    0   1.57 MBytes       (omitted)
+[  5]   0.00-1.00   sec  11.0 MBytes  92.2 Mbits/sec    0   2.14 MBytes       
+[  5]   1.00-2.00   sec  10.9 MBytes  91.2 Mbits/sec    0   2.71 MBytes       
+[  5]   2.00-3.00   sec  11.9 MBytes  99.6 Mbits/sec    0   3.28 MBytes       
+[  5]   3.00-4.00   sec  12.0 MBytes   101 Mbits/sec    0   3.85 MBytes       
+[  5]   4.00-5.00   sec  11.9 MBytes  99.8 Mbits/sec    0   4.42 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-5.00   sec  57.6 MBytes  96.7 Mbits/sec    0             sender
+[  5]   0.00-5.38   sec  61.4 MBytes  95.7 Mbits/sec                  receiver
+
+iperf Done.

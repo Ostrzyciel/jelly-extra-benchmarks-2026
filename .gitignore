@@ -1,0 +1,10 @@
+/work/
+/plots/*.pdf
+/benchmarks/jmh/data/
+target/
+.bsp/
+.idea/
+.metals/
+.bloop/
+.vscode/
+__pycache__/

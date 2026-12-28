@@ -1,0 +1,715 @@
+OK    assist-iot-weather                         jena-nt                      870 messages
+OK    assist-iot-weather                         jena-ttl                     870 messages
+OK    assist-iot-weather                         jena-rdfxml                  870 messages
+OK    assist-iot-weather                         jena-jsonld                  870 messages
+OK    assist-iot-weather                         jena-thrift                  870 messages
+OK    assist-iot-weather                         jena-protobuf                870 messages
+OK    assist-iot-weather                         jena-jelly12-packed-small    870 messages; 3481 frames, 2611 without a message end, 870 messages over several frames
+OK    assist-iot-weather                         jena-jelly12-packed-big      870 messages; 98 frames, 0 without a message end, 97 messages over several frames
+OK    assist-iot-weather                         jena-jelly12-single-small    870 messages; 4350 frames, 3480 without a message end, 870 messages over several frames
+OK    assist-iot-weather                         jena-jelly12-single-big      870 messages; 870 frames, 0 without a message end, 0 messages over several frames
+OK    assist-iot-weather                         jena-jelly11-small           870 messages; 870 frames
+OK    assist-iot-weather                         jena-jelly11-big             870 messages; 870 frames
+OK    assist-iot-weather                         rdf4j-nt                     870 messages
+OK    assist-iot-weather                         rdf4j-ttl                    870 messages
+OK    assist-iot-weather                         rdf4j-rdfxml                 870 messages
+OK    assist-iot-weather                         rdf4j-jsonld                 870 messages
+OK    assist-iot-weather                         rdf4j-binary                 870 messages
+OK    assist-iot-weather                         rdf4j-jelly12-packed-small   870 messages; 3481 frames, 2611 without a message end, 870 messages over several frames
+OK    assist-iot-weather                         rdf4j-jelly12-packed-big     870 messages; 98 frames, 0 without a message end, 97 messages over several frames
+OK    assist-iot-weather                         rdf4j-jelly12-single-small   870 messages; 4350 frames, 3480 without a message end, 870 messages over several frames
+OK    assist-iot-weather                         rdf4j-jelly12-single-big     870 messages; 870 frames, 0 without a message end, 0 messages over several frames
+OK    assist-iot-weather                         rdf4j-jelly11-small          870 messages; 870 frames
+OK    assist-iot-weather                         rdf4j-jelly11-big            870 messages; 870 frames
+OK    citypulse-traffic                          jena-nt                      2778 messages
+OK    citypulse-traffic                          jena-ttl                     2778 messages
+OK    citypulse-traffic                          jena-rdfxml                  2778 messages
+OK    citypulse-traffic                          jena-jsonld                  2778 messages
+OK    citypulse-traffic                          jena-thrift                  2778 messages
+OK    citypulse-traffic                          jena-protobuf                2778 messages
+OK    citypulse-traffic                          jena-jelly12-packed-small    2778 messages; 133 frames, 0 without a message end, 132 messages over several frames
+OK    citypulse-traffic                          jena-jelly12-packed-big      2778 messages; 98 frames, 0 without a message end, 87 messages over several frames
+OK    citypulse-traffic                          jena-jelly12-single-small    2778 messages; 2778 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic                          jena-jelly12-single-big      2778 messages; 2778 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic                          jena-jelly11-small           2778 messages; 2778 frames
+OK    citypulse-traffic                          jena-jelly11-big             2778 messages; 2778 frames
+OK    citypulse-traffic                          rdf4j-nt                     2778 messages
+OK    citypulse-traffic                          rdf4j-ttl                    2778 messages
+OK    citypulse-traffic                          rdf4j-rdfxml                 2778 messages
+OK    citypulse-traffic                          rdf4j-jsonld                 2778 messages
+OK    citypulse-traffic                          rdf4j-binary                 2778 messages
+OK    citypulse-traffic                          rdf4j-jelly12-packed-small   2778 messages; 133 frames, 0 without a message end, 132 messages over several frames
+OK    citypulse-traffic                          rdf4j-jelly12-packed-big     2778 messages; 98 frames, 0 without a message end, 87 messages over several frames
+OK    citypulse-traffic                          rdf4j-jelly12-single-small   2778 messages; 2778 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic                          rdf4j-jelly12-single-big     2778 messages; 2778 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic                          rdf4j-jelly11-small          2778 messages; 2778 frames
+OK    citypulse-traffic                          rdf4j-jelly11-big            2778 messages; 2778 frames
+OK    dbpedia-live                               jena-nt                      67 messages
+OK    dbpedia-live                               jena-ttl                     67 messages
+OK    dbpedia-live                               jena-rdfxml                  67 messages
+OK    dbpedia-live                               jena-jsonld                  67 messages
+OK    dbpedia-live                               jena-thrift                  67 messages
+OK    dbpedia-live                               jena-protobuf                67 messages
+OK    dbpedia-live                               jena-jelly12-packed-small    67 messages; 627 frames, 561 without a message end, 66 messages over several frames
+OK    dbpedia-live                               jena-jelly12-packed-big      67 messages; 99 frames, 41 without a message end, 57 messages over several frames
+OK    dbpedia-live                               jena-jelly12-single-small    67 messages; 659 frames, 592 without a message end, 65 messages over several frames
+OK    dbpedia-live                               jena-jelly12-single-big      67 messages; 67 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live                               jena-jelly11-small           67 messages; 67 frames
+OK    dbpedia-live                               jena-jelly11-big             67 messages; 67 frames
+OK    dbpedia-live                               rdf4j-nt                     67 messages
+OK    dbpedia-live                               rdf4j-ttl                    67 messages
+OK    dbpedia-live                               rdf4j-rdfxml                 67 messages
+OK    dbpedia-live                               rdf4j-jsonld                 67 messages
+OK    dbpedia-live                               rdf4j-binary                 67 messages
+OK    dbpedia-live                               rdf4j-jelly12-packed-small   67 messages; 627 frames, 561 without a message end, 66 messages over several frames
+OK    dbpedia-live                               rdf4j-jelly12-packed-big     67 messages; 99 frames, 41 without a message end, 57 messages over several frames
+OK    dbpedia-live                               rdf4j-jelly12-single-small   67 messages; 659 frames, 592 without a message end, 65 messages over several frames
+OK    dbpedia-live                               rdf4j-jelly12-single-big     67 messages; 67 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live                               rdf4j-jelly11-small          67 messages; 67 frames
+OK    dbpedia-live                               rdf4j-jelly11-big            67 messages; 67 frames
+OK    dbpedia-live/empty-messages                jena-nt                      10 messages
+OK    dbpedia-live/empty-messages                jena-ttl                     10 messages
+OK    dbpedia-live/empty-messages                jena-rdfxml                  10 messages
+OK    dbpedia-live/empty-messages                jena-jsonld                  10 messages
+OK    dbpedia-live/empty-messages                jena-thrift                  10 messages
+OK    dbpedia-live/empty-messages                jena-protobuf                10 messages
+OK    dbpedia-live/empty-messages                jena-jelly12-packed-small    10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                jena-jelly12-packed-big      10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                jena-jelly12-single-small    10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                jena-jelly12-single-big      10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                jena-jelly11-small           10 messages; 10 frames
+OK    dbpedia-live/empty-messages                jena-jelly11-big             10 messages; 10 frames
+OK    dbpedia-live/empty-messages                rdf4j-nt                     10 messages
+OK    dbpedia-live/empty-messages                rdf4j-ttl                    10 messages
+OK    dbpedia-live/empty-messages                rdf4j-rdfxml                 10 messages
+OK    dbpedia-live/empty-messages                rdf4j-jsonld                 10 messages
+OK    dbpedia-live/empty-messages                rdf4j-binary                 10 messages
+OK    dbpedia-live/empty-messages                rdf4j-jelly12-packed-small   10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                rdf4j-jelly12-packed-big     10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                rdf4j-jelly12-single-small   10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                rdf4j-jelly12-single-big     10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/empty-messages                rdf4j-jelly11-small          10 messages; 10 frames
+OK    dbpedia-live/empty-messages                rdf4j-jelly11-big            10 messages; 10 frames
+OK    dbpedia-live/only-empty                    jena-nt                      3 messages
+OK    dbpedia-live/only-empty                    jena-ttl                     3 messages
+OK    dbpedia-live/only-empty                    jena-rdfxml                  3 messages
+OK    dbpedia-live/only-empty                    jena-jsonld                  3 messages
+OK    dbpedia-live/only-empty                    jena-thrift                  3 messages
+OK    dbpedia-live/only-empty                    jena-protobuf                3 messages
+OK    dbpedia-live/only-empty                    jena-jelly12-packed-small    3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    jena-jelly12-packed-big      3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    jena-jelly12-single-small    3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    jena-jelly12-single-big      3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    jena-jelly11-small           3 messages; 3 frames
+OK    dbpedia-live/only-empty                    jena-jelly11-big             3 messages; 3 frames
+OK    dbpedia-live/only-empty                    rdf4j-nt                     3 messages
+OK    dbpedia-live/only-empty                    rdf4j-ttl                    3 messages
+OK    dbpedia-live/only-empty                    rdf4j-rdfxml                 3 messages
+OK    dbpedia-live/only-empty                    rdf4j-jsonld                 3 messages
+OK    dbpedia-live/only-empty                    rdf4j-binary                 3 messages
+OK    dbpedia-live/only-empty                    rdf4j-jelly12-packed-small   3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    rdf4j-jelly12-packed-big     3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    rdf4j-jelly12-single-small   3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    rdf4j-jelly12-single-big     3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/only-empty                    rdf4j-jelly11-small          3 messages; 3 frames
+OK    dbpedia-live/only-empty                    rdf4j-jelly11-big            3 messages; 3 frames
+OK    dbpedia-live/long-messages                 jena-nt                      6 messages
+OK    dbpedia-live/long-messages                 jena-ttl                     6 messages
+OK    dbpedia-live/long-messages                 jena-rdfxml                  6 messages; the writer dropped 161 duplicates
+OK    dbpedia-live/long-messages                 jena-jsonld                  6 messages; the writer dropped 161 duplicates
+OK    dbpedia-live/long-messages                 jena-thrift                  6 messages
+OK    dbpedia-live/long-messages                 jena-protobuf                6 messages
+OK    dbpedia-live/long-messages                 jena-jelly12-packed-small    6 messages; 45 frames, 42 without a message end, 2 messages over several frames
+OK    dbpedia-live/long-messages                 jena-jelly12-packed-big      6 messages; 8 frames, 5 without a message end, 2 messages over several frames
+OK    dbpedia-live/long-messages                 jena-jelly12-single-small    6 messages; 49 frames, 43 without a message end, 2 messages over several frames
+OK    dbpedia-live/long-messages                 jena-jelly12-single-big      6 messages; 6 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/long-messages                 jena-jelly11-small           6 messages; 6 frames
+OK    dbpedia-live/long-messages                 jena-jelly11-big             6 messages; 6 frames
+OK    dbpedia-live/long-messages                 rdf4j-nt                     6 messages
+OK    dbpedia-live/long-messages                 rdf4j-ttl                    6 messages
+OK    dbpedia-live/long-messages                 rdf4j-rdfxml                 6 messages
+OK    dbpedia-live/long-messages                 rdf4j-jsonld                 6 messages; the writer dropped 161 duplicates
+OK    dbpedia-live/long-messages                 rdf4j-binary                 6 messages
+OK    dbpedia-live/long-messages                 rdf4j-jelly12-packed-small   6 messages; 45 frames, 42 without a message end, 2 messages over several frames
+OK    dbpedia-live/long-messages                 rdf4j-jelly12-packed-big     6 messages; 8 frames, 5 without a message end, 2 messages over several frames
+OK    dbpedia-live/long-messages                 rdf4j-jelly12-single-small   6 messages; 49 frames, 43 without a message end, 2 messages over several frames
+OK    dbpedia-live/long-messages                 rdf4j-jelly12-single-big     6 messages; 6 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/long-messages                 rdf4j-jelly11-small          6 messages; 6 frames
+OK    dbpedia-live/long-messages                 rdf4j-jelly11-big            6 messages; 6 frames
+OK    dbpedia-live/frame-edges                   jena-nt                      9 messages
+OK    dbpedia-live/frame-edges                   jena-ttl                     9 messages
+OK    dbpedia-live/frame-edges                   jena-rdfxml                  9 messages; the writer dropped 34 duplicates
+OK    dbpedia-live/frame-edges                   jena-jsonld                  9 messages; the writer dropped 34 duplicates
+OK    dbpedia-live/frame-edges                   jena-thrift                  9 messages
+OK    dbpedia-live/frame-edges                   jena-protobuf                9 messages
+OK    dbpedia-live/frame-edges                   jena-jelly12-packed-small    9 messages; 36 frames, 31 without a message end, 5 messages over several frames
+OK    dbpedia-live/frame-edges                   jena-jelly12-packed-big      9 messages; 7 frames, 2 without a message end, 2 messages over several frames
+OK    dbpedia-live/frame-edges                   jena-jelly12-single-small    9 messages; 43 frames, 34 without a message end, 5 messages over several frames
+OK    dbpedia-live/frame-edges                   jena-jelly12-single-big      9 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/frame-edges                   jena-jelly11-small           9 messages; 9 frames
+OK    dbpedia-live/frame-edges                   jena-jelly11-big             9 messages; 9 frames
+OK    dbpedia-live/frame-edges                   rdf4j-nt                     9 messages
+OK    dbpedia-live/frame-edges                   rdf4j-ttl                    9 messages
+OK    dbpedia-live/frame-edges                   rdf4j-rdfxml                 9 messages
+OK    dbpedia-live/frame-edges                   rdf4j-jsonld                 9 messages; the writer dropped 34 duplicates
+OK    dbpedia-live/frame-edges                   rdf4j-binary                 9 messages
+OK    dbpedia-live/frame-edges                   rdf4j-jelly12-packed-small   9 messages; 36 frames, 31 without a message end, 5 messages over several frames
+OK    dbpedia-live/frame-edges                   rdf4j-jelly12-packed-big     9 messages; 7 frames, 2 without a message end, 2 messages over several frames
+OK    dbpedia-live/frame-edges                   rdf4j-jelly12-single-small   9 messages; 43 frames, 34 without a message end, 5 messages over several frames
+OK    dbpedia-live/frame-edges                   rdf4j-jelly12-single-big     9 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/frame-edges                   rdf4j-jelly11-small          9 messages; 9 frames
+OK    dbpedia-live/frame-edges                   rdf4j-jelly11-big            9 messages; 9 frames
+OK    dbpedia-live/one-statement                 jena-nt                      3000 messages
+OK    dbpedia-live/one-statement                 jena-ttl                     3000 messages
+OK    dbpedia-live/one-statement                 jena-rdfxml                  3000 messages
+OK    dbpedia-live/one-statement                 jena-jsonld                  3000 messages
+OK    dbpedia-live/one-statement                 jena-thrift                  3000 messages
+OK    dbpedia-live/one-statement                 jena-protobuf                3000 messages
+OK    dbpedia-live/one-statement                 jena-jelly12-packed-small    3000 messages; 18 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 jena-jelly12-packed-big      3000 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 jena-jelly12-single-small    3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 jena-jelly12-single-big      3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 jena-jelly11-small           3000 messages; 3000 frames
+OK    dbpedia-live/one-statement                 jena-jelly11-big             3000 messages; 3000 frames
+OK    dbpedia-live/one-statement                 rdf4j-nt                     3000 messages
+OK    dbpedia-live/one-statement                 rdf4j-ttl                    3000 messages
+OK    dbpedia-live/one-statement                 rdf4j-rdfxml                 3000 messages
+OK    dbpedia-live/one-statement                 rdf4j-jsonld                 3000 messages
+OK    dbpedia-live/one-statement                 rdf4j-binary                 3000 messages
+OK    dbpedia-live/one-statement                 rdf4j-jelly12-packed-small   3000 messages; 18 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 rdf4j-jelly12-packed-big     3000 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 rdf4j-jelly12-single-small   3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 rdf4j-jelly12-single-big     3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    dbpedia-live/one-statement                 rdf4j-jelly11-small          3000 messages; 3000 frames
+OK    dbpedia-live/one-statement                 rdf4j-jelly11-big            3000 messages; 3000 frames
+OK    dbpedia-live/one-huge                      jena-nt                      1 messages
+OK    dbpedia-live/one-huge                      jena-ttl                     1 messages
+OK    dbpedia-live/one-huge                      jena-rdfxml                  1 messages; the writer dropped 743 duplicates
+OK    dbpedia-live/one-huge                      jena-jsonld                  1 messages; the writer dropped 743 duplicates
+OK    dbpedia-live/one-huge                      jena-thrift                  1 messages
+OK    dbpedia-live/one-huge                      jena-protobuf                1 messages
+OK    dbpedia-live/one-huge                      jena-jelly12-packed-small    1 messages; 121 frames, 120 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      jena-jelly12-packed-big      1 messages; 20 frames, 19 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      jena-jelly12-single-small    1 messages; 121 frames, 120 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      jena-jelly12-single-big      1 messages; 3 frames, 2 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      jena-jelly11-small           1 messages; 1 frames
+OK    dbpedia-live/one-huge                      jena-jelly11-big             1 messages; 1 frames
+OK    dbpedia-live/one-huge                      rdf4j-nt                     1 messages
+OK    dbpedia-live/one-huge                      rdf4j-ttl                    1 messages
+OK    dbpedia-live/one-huge                      rdf4j-rdfxml                 1 messages
+OK    dbpedia-live/one-huge                      rdf4j-jsonld                 1 messages; the writer dropped 743 duplicates
+OK    dbpedia-live/one-huge                      rdf4j-binary                 1 messages
+OK    dbpedia-live/one-huge                      rdf4j-jelly12-packed-small   1 messages; 121 frames, 120 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      rdf4j-jelly12-packed-big     1 messages; 20 frames, 19 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      rdf4j-jelly12-single-small   1 messages; 121 frames, 120 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      rdf4j-jelly12-single-big     1 messages; 3 frames, 2 without a message end, 1 messages over several frames
+OK    dbpedia-live/one-huge                      rdf4j-jelly11-small          1 messages; 1 frames
+OK    dbpedia-live/one-huge                      rdf4j-jelly11-big            1 messages; 1 frames
+OK    digital-agenda-indicators                  jena-nt                      12210 messages
+OK    digital-agenda-indicators                  jena-ttl                     12210 messages
+OK    digital-agenda-indicators                  jena-rdfxml                  12210 messages
+OK    digital-agenda-indicators                  jena-jsonld                  12210 messages
+OK    digital-agenda-indicators                  jena-thrift                  12210 messages
+OK    digital-agenda-indicators                  jena-protobuf                12210 messages
+OK    digital-agenda-indicators                  jena-jelly12-packed-small    12210 messages; 1182 frames, 0 without a message end, 1180 messages over several frames
+OK    digital-agenda-indicators                  jena-jelly12-packed-big      12210 messages; 98 frames, 0 without a message end, 90 messages over several frames
+OK    digital-agenda-indicators                  jena-jelly12-single-small    12210 messages; 12210 frames, 0 without a message end, 0 messages over several frames
+OK    digital-agenda-indicators                  jena-jelly12-single-big      12210 messages; 12210 frames, 0 without a message end, 0 messages over several frames
+OK    digital-agenda-indicators                  jena-jelly11-small           12210 messages; 12210 frames
+OK    digital-agenda-indicators                  jena-jelly11-big             12210 messages; 12210 frames
+OK    digital-agenda-indicators                  rdf4j-nt                     12210 messages
+OK    digital-agenda-indicators                  rdf4j-ttl                    12210 messages
+OK    digital-agenda-indicators                  rdf4j-rdfxml                 12210 messages
+OK    digital-agenda-indicators                  rdf4j-jsonld                 12210 messages
+OK    digital-agenda-indicators                  rdf4j-binary                 12210 messages
+OK    digital-agenda-indicators                  rdf4j-jelly12-packed-small   12210 messages; 1182 frames, 0 without a message end, 1180 messages over several frames
+OK    digital-agenda-indicators                  rdf4j-jelly12-packed-big     12210 messages; 98 frames, 0 without a message end, 90 messages over several frames
+OK    digital-agenda-indicators                  rdf4j-jelly12-single-small   12210 messages; 12210 frames, 0 without a message end, 0 messages over several frames
+OK    digital-agenda-indicators                  rdf4j-jelly12-single-big     12210 messages; 12210 frames, 0 without a message end, 0 messages over several frames
+OK    digital-agenda-indicators                  rdf4j-jelly11-small          12210 messages; 12210 frames
+OK    digital-agenda-indicators                  rdf4j-jelly11-big            12210 messages; 12210 frames
+OK    linked-spending                            jena-nt                      7461 messages
+OK    linked-spending                            jena-ttl                     7461 messages
+OK    linked-spending                            jena-rdfxml                  7461 messages
+OK    linked-spending                            jena-jsonld                  7461 messages
+OK    linked-spending                            jena-thrift                  7461 messages
+OK    linked-spending                            jena-protobuf                7461 messages
+OK    linked-spending                            jena-jelly12-packed-small    7461 messages; 6570 frames, 75 without a message end, 4955 messages over several frames
+OK    linked-spending                            jena-jelly12-packed-big      7461 messages; 98 frames, 0 without a message end, 87 messages over several frames
+OK    linked-spending                            jena-jelly12-single-small    7461 messages; 7852 frames, 391 without a message end, 391 messages over several frames
+OK    linked-spending                            jena-jelly12-single-big      7461 messages; 7461 frames, 0 without a message end, 0 messages over several frames
+OK    linked-spending                            jena-jelly11-small           7461 messages; 7461 frames
+OK    linked-spending                            jena-jelly11-big             7461 messages; 7461 frames
+OK    linked-spending                            rdf4j-nt                     7461 messages
+OK    linked-spending                            rdf4j-ttl                    7461 messages
+OK    linked-spending                            rdf4j-rdfxml                 7461 messages
+OK    linked-spending                            rdf4j-jsonld                 7461 messages
+OK    linked-spending                            rdf4j-binary                 7461 messages
+OK    linked-spending                            rdf4j-jelly12-packed-small   7461 messages; 6570 frames, 75 without a message end, 4955 messages over several frames
+OK    linked-spending                            rdf4j-jelly12-packed-big     7461 messages; 98 frames, 0 without a message end, 87 messages over several frames
+OK    linked-spending                            rdf4j-jelly12-single-small   7461 messages; 7852 frames, 391 without a message end, 391 messages over several frames
+OK    linked-spending                            rdf4j-jelly12-single-big     7461 messages; 7461 frames, 0 without a message end, 0 messages over several frames
+OK    linked-spending                            rdf4j-jelly11-small          7461 messages; 7461 frames
+OK    linked-spending                            rdf4j-jelly11-big            7461 messages; 7461 frames
+OK    lod-katrina                                jena-nt                      5412 messages
+OK    lod-katrina                                jena-ttl                     5412 messages
+OK    lod-katrina                                jena-rdfxml                  5412 messages
+OK    lod-katrina                                jena-jsonld                  5412 messages
+OK    lod-katrina                                jena-thrift                  5412 messages
+OK    lod-katrina                                jena-protobuf                5412 messages
+OK    lod-katrina                                jena-jelly12-packed-small    5412 messages; 264 frames, 0 without a message end, 263 messages over several frames
+OK    lod-katrina                                jena-jelly12-packed-big      5412 messages; 98 frames, 0 without a message end, 92 messages over several frames
+OK    lod-katrina                                jena-jelly12-single-small    5412 messages; 5412 frames, 0 without a message end, 0 messages over several frames
+OK    lod-katrina                                jena-jelly12-single-big      5412 messages; 5412 frames, 0 without a message end, 0 messages over several frames
+OK    lod-katrina                                jena-jelly11-small           5412 messages; 5412 frames
+OK    lod-katrina                                jena-jelly11-big             5412 messages; 5412 frames
+OK    lod-katrina                                rdf4j-nt                     5412 messages
+OK    lod-katrina                                rdf4j-ttl                    5412 messages
+OK    lod-katrina                                rdf4j-rdfxml                 5412 messages
+OK    lod-katrina                                rdf4j-jsonld                 5412 messages
+OK    lod-katrina                                rdf4j-binary                 5412 messages
+OK    lod-katrina                                rdf4j-jelly12-packed-small   5412 messages; 264 frames, 0 without a message end, 263 messages over several frames
+OK    lod-katrina                                rdf4j-jelly12-packed-big     5412 messages; 98 frames, 0 without a message end, 92 messages over several frames
+OK    lod-katrina                                rdf4j-jelly12-single-small   5412 messages; 5412 frames, 0 without a message end, 0 messages over several frames
+OK    lod-katrina                                rdf4j-jelly12-single-big     5412 messages; 5412 frames, 0 without a message end, 0 messages over several frames
+OK    lod-katrina                                rdf4j-jelly11-small          5412 messages; 5412 frames
+OK    lod-katrina                                rdf4j-jelly11-big            5412 messages; 5412 frames
+OK    muziekweb                                  jena-nt                      19331 messages
+OK    muziekweb                                  jena-ttl                     19331 messages
+OK    muziekweb                                  jena-rdfxml                  19331 messages
+OK    muziekweb                                  jena-jsonld                  19331 messages
+OK    muziekweb                                  jena-thrift                  19331 messages
+OK    muziekweb                                  jena-protobuf                19331 messages
+OK    muziekweb                                  jena-jelly12-packed-small    19331 messages; 270 frames, 0 without a message end, 269 messages over several frames
+OK    muziekweb                                  jena-jelly12-packed-big      19331 messages; 98 frames, 0 without a message end, 71 messages over several frames
+OK    muziekweb                                  jena-jelly12-single-small    19331 messages; 19331 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb                                  jena-jelly12-single-big      19331 messages; 19331 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb                                  jena-jelly11-small           19331 messages; 19331 frames
+OK    muziekweb                                  jena-jelly11-big             19331 messages; 19331 frames
+OK    muziekweb                                  rdf4j-nt                     19331 messages
+OK    muziekweb                                  rdf4j-ttl                    19331 messages
+OK    muziekweb                                  rdf4j-rdfxml                 19331 messages
+OK    muziekweb                                  rdf4j-jsonld                 19331 messages
+OK    muziekweb                                  rdf4j-binary                 19331 messages
+OK    muziekweb                                  rdf4j-jelly12-packed-small   19331 messages; 270 frames, 0 without a message end, 269 messages over several frames
+OK    muziekweb                                  rdf4j-jelly12-packed-big     19331 messages; 98 frames, 0 without a message end, 71 messages over several frames
+OK    muziekweb                                  rdf4j-jelly12-single-small   19331 messages; 19331 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb                                  rdf4j-jelly12-single-big     19331 messages; 19331 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb                                  rdf4j-jelly11-small          19331 messages; 19331 frames
+OK    muziekweb                                  rdf4j-jelly11-big            19331 messages; 19331 frames
+OK    muziekweb/empty-messages                   jena-nt                      10 messages
+OK    muziekweb/empty-messages                   jena-ttl                     10 messages
+OK    muziekweb/empty-messages                   jena-rdfxml                  10 messages
+OK    muziekweb/empty-messages                   jena-jsonld                  10 messages
+OK    muziekweb/empty-messages                   jena-thrift                  10 messages
+OK    muziekweb/empty-messages                   jena-protobuf                10 messages
+OK    muziekweb/empty-messages                   jena-jelly12-packed-small    10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   jena-jelly12-packed-big      10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   jena-jelly12-single-small    10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   jena-jelly12-single-big      10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   jena-jelly11-small           10 messages; 10 frames
+OK    muziekweb/empty-messages                   jena-jelly11-big             10 messages; 10 frames
+OK    muziekweb/empty-messages                   rdf4j-nt                     10 messages
+OK    muziekweb/empty-messages                   rdf4j-ttl                    10 messages
+OK    muziekweb/empty-messages                   rdf4j-rdfxml                 10 messages
+OK    muziekweb/empty-messages                   rdf4j-jsonld                 10 messages
+OK    muziekweb/empty-messages                   rdf4j-binary                 10 messages
+OK    muziekweb/empty-messages                   rdf4j-jelly12-packed-small   10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   rdf4j-jelly12-packed-big     10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   rdf4j-jelly12-single-small   10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   rdf4j-jelly12-single-big     10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/empty-messages                   rdf4j-jelly11-small          10 messages; 10 frames
+OK    muziekweb/empty-messages                   rdf4j-jelly11-big            10 messages; 10 frames
+OK    muziekweb/only-empty                       jena-nt                      3 messages
+OK    muziekweb/only-empty                       jena-ttl                     3 messages
+OK    muziekweb/only-empty                       jena-rdfxml                  3 messages
+OK    muziekweb/only-empty                       jena-jsonld                  3 messages
+OK    muziekweb/only-empty                       jena-thrift                  3 messages
+OK    muziekweb/only-empty                       jena-protobuf                3 messages
+OK    muziekweb/only-empty                       jena-jelly12-packed-small    3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       jena-jelly12-packed-big      3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       jena-jelly12-single-small    3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       jena-jelly12-single-big      3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       jena-jelly11-small           3 messages; 3 frames
+OK    muziekweb/only-empty                       jena-jelly11-big             3 messages; 3 frames
+OK    muziekweb/only-empty                       rdf4j-nt                     3 messages
+OK    muziekweb/only-empty                       rdf4j-ttl                    3 messages
+OK    muziekweb/only-empty                       rdf4j-rdfxml                 3 messages
+OK    muziekweb/only-empty                       rdf4j-jsonld                 3 messages
+OK    muziekweb/only-empty                       rdf4j-binary                 3 messages
+OK    muziekweb/only-empty                       rdf4j-jelly12-packed-small   3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       rdf4j-jelly12-packed-big     3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       rdf4j-jelly12-single-small   3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       rdf4j-jelly12-single-big     3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/only-empty                       rdf4j-jelly11-small          3 messages; 3 frames
+OK    muziekweb/only-empty                       rdf4j-jelly11-big            3 messages; 3 frames
+OK    muziekweb/long-messages                    jena-nt                      6 messages
+OK    muziekweb/long-messages                    jena-ttl                     6 messages
+OK    muziekweb/long-messages                    jena-rdfxml                  6 messages
+OK    muziekweb/long-messages                    jena-jsonld                  6 messages
+OK    muziekweb/long-messages                    jena-thrift                  6 messages
+OK    muziekweb/long-messages                    jena-protobuf                6 messages
+OK    muziekweb/long-messages                    jena-jelly12-packed-small    6 messages; 21 frames, 18 without a message end, 2 messages over several frames
+OK    muziekweb/long-messages                    jena-jelly12-packed-big      6 messages; 8 frames, 5 without a message end, 2 messages over several frames
+OK    muziekweb/long-messages                    jena-jelly12-single-small    6 messages; 25 frames, 19 without a message end, 2 messages over several frames
+OK    muziekweb/long-messages                    jena-jelly12-single-big      6 messages; 6 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/long-messages                    jena-jelly11-small           6 messages; 6 frames
+OK    muziekweb/long-messages                    jena-jelly11-big             6 messages; 6 frames
+OK    muziekweb/long-messages                    rdf4j-nt                     6 messages
+OK    muziekweb/long-messages                    rdf4j-ttl                    6 messages
+OK    muziekweb/long-messages                    rdf4j-rdfxml                 6 messages
+OK    muziekweb/long-messages                    rdf4j-jsonld                 6 messages
+OK    muziekweb/long-messages                    rdf4j-binary                 6 messages
+OK    muziekweb/long-messages                    rdf4j-jelly12-packed-small   6 messages; 21 frames, 18 without a message end, 2 messages over several frames
+OK    muziekweb/long-messages                    rdf4j-jelly12-packed-big     6 messages; 8 frames, 5 without a message end, 2 messages over several frames
+OK    muziekweb/long-messages                    rdf4j-jelly12-single-small   6 messages; 25 frames, 19 without a message end, 2 messages over several frames
+OK    muziekweb/long-messages                    rdf4j-jelly12-single-big     6 messages; 6 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/long-messages                    rdf4j-jelly11-small          6 messages; 6 frames
+OK    muziekweb/long-messages                    rdf4j-jelly11-big            6 messages; 6 frames
+OK    muziekweb/frame-edges                      jena-nt                      9 messages
+OK    muziekweb/frame-edges                      jena-ttl                     9 messages
+OK    muziekweb/frame-edges                      jena-rdfxml                  9 messages
+OK    muziekweb/frame-edges                      jena-jsonld                  9 messages
+OK    muziekweb/frame-edges                      jena-thrift                  9 messages
+OK    muziekweb/frame-edges                      jena-protobuf                9 messages
+OK    muziekweb/frame-edges                      jena-jelly12-packed-small    9 messages; 17 frames, 12 without a message end, 5 messages over several frames
+OK    muziekweb/frame-edges                      jena-jelly12-packed-big      9 messages; 7 frames, 2 without a message end, 2 messages over several frames
+OK    muziekweb/frame-edges                      jena-jelly12-single-small    9 messages; 22 frames, 13 without a message end, 5 messages over several frames
+OK    muziekweb/frame-edges                      jena-jelly12-single-big      9 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/frame-edges                      jena-jelly11-small           9 messages; 9 frames
+OK    muziekweb/frame-edges                      jena-jelly11-big             9 messages; 9 frames
+OK    muziekweb/frame-edges                      rdf4j-nt                     9 messages
+OK    muziekweb/frame-edges                      rdf4j-ttl                    9 messages
+OK    muziekweb/frame-edges                      rdf4j-rdfxml                 9 messages
+OK    muziekweb/frame-edges                      rdf4j-jsonld                 9 messages
+OK    muziekweb/frame-edges                      rdf4j-binary                 9 messages
+OK    muziekweb/frame-edges                      rdf4j-jelly12-packed-small   9 messages; 17 frames, 12 without a message end, 5 messages over several frames
+OK    muziekweb/frame-edges                      rdf4j-jelly12-packed-big     9 messages; 7 frames, 2 without a message end, 2 messages over several frames
+OK    muziekweb/frame-edges                      rdf4j-jelly12-single-small   9 messages; 22 frames, 13 without a message end, 5 messages over several frames
+OK    muziekweb/frame-edges                      rdf4j-jelly12-single-big     9 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/frame-edges                      rdf4j-jelly11-small          9 messages; 9 frames
+OK    muziekweb/frame-edges                      rdf4j-jelly11-big            9 messages; 9 frames
+OK    muziekweb/one-statement                    jena-nt                      3000 messages
+OK    muziekweb/one-statement                    jena-ttl                     3000 messages
+OK    muziekweb/one-statement                    jena-rdfxml                  3000 messages
+OK    muziekweb/one-statement                    jena-jsonld                  3000 messages
+OK    muziekweb/one-statement                    jena-thrift                  3000 messages
+OK    muziekweb/one-statement                    jena-protobuf                3000 messages
+OK    muziekweb/one-statement                    jena-jelly12-packed-small    3000 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    jena-jelly12-packed-big      3000 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    jena-jelly12-single-small    3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    jena-jelly12-single-big      3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    jena-jelly11-small           3000 messages; 3000 frames
+OK    muziekweb/one-statement                    jena-jelly11-big             3000 messages; 3000 frames
+OK    muziekweb/one-statement                    rdf4j-nt                     3000 messages
+OK    muziekweb/one-statement                    rdf4j-ttl                    3000 messages
+OK    muziekweb/one-statement                    rdf4j-rdfxml                 3000 messages
+OK    muziekweb/one-statement                    rdf4j-jsonld                 3000 messages
+OK    muziekweb/one-statement                    rdf4j-binary                 3000 messages
+OK    muziekweb/one-statement                    rdf4j-jelly12-packed-small   3000 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    rdf4j-jelly12-packed-big     3000 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    rdf4j-jelly12-single-small   3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    rdf4j-jelly12-single-big     3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    muziekweb/one-statement                    rdf4j-jelly11-small          3000 messages; 3000 frames
+OK    muziekweb/one-statement                    rdf4j-jelly11-big            3000 messages; 3000 frames
+OK    muziekweb/one-huge                         jena-nt                      1 messages
+OK    muziekweb/one-huge                         jena-ttl                     1 messages
+OK    muziekweb/one-huge                         jena-rdfxml                  1 messages
+OK    muziekweb/one-huge                         jena-jsonld                  1 messages
+OK    muziekweb/one-huge                         jena-thrift                  1 messages
+OK    muziekweb/one-huge                         jena-protobuf                1 messages
+OK    muziekweb/one-huge                         jena-jelly12-packed-small    1 messages; 54 frames, 53 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         jena-jelly12-packed-big      1 messages; 20 frames, 19 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         jena-jelly12-single-small    1 messages; 54 frames, 53 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         jena-jelly12-single-big      1 messages; 2 frames, 1 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         jena-jelly11-small           1 messages; 1 frames
+OK    muziekweb/one-huge                         jena-jelly11-big             1 messages; 1 frames
+OK    muziekweb/one-huge                         rdf4j-nt                     1 messages
+OK    muziekweb/one-huge                         rdf4j-ttl                    1 messages
+OK    muziekweb/one-huge                         rdf4j-rdfxml                 1 messages
+OK    muziekweb/one-huge                         rdf4j-jsonld                 1 messages
+OK    muziekweb/one-huge                         rdf4j-binary                 1 messages
+OK    muziekweb/one-huge                         rdf4j-jelly12-packed-small   1 messages; 54 frames, 53 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         rdf4j-jelly12-packed-big     1 messages; 20 frames, 19 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         rdf4j-jelly12-single-small   1 messages; 54 frames, 53 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         rdf4j-jelly12-single-big     1 messages; 2 frames, 1 without a message end, 1 messages over several frames
+OK    muziekweb/one-huge                         rdf4j-jelly11-small          1 messages; 1 frames
+OK    muziekweb/one-huge                         rdf4j-jelly11-big            1 messages; 1 frames
+OK    officegraph                                jena-nt                      16246 messages
+OK    officegraph                                jena-ttl                     16246 messages
+OK    officegraph                                jena-rdfxml                  16246 messages
+OK    officegraph                                jena-jsonld                  16246 messages
+OK    officegraph                                jena-thrift                  16246 messages
+OK    officegraph                                jena-protobuf                16246 messages
+OK    officegraph                                jena-jelly12-packed-small    16246 messages; 282 frames, 0 without a message end, 277 messages over several frames
+OK    officegraph                                jena-jelly12-packed-big      16246 messages; 98 frames, 0 without a message end, 82 messages over several frames
+OK    officegraph                                jena-jelly12-single-small    16246 messages; 16246 frames, 0 without a message end, 0 messages over several frames
+OK    officegraph                                jena-jelly12-single-big      16246 messages; 16246 frames, 0 without a message end, 0 messages over several frames
+OK    officegraph                                jena-jelly11-small           16246 messages; 16246 frames
+OK    officegraph                                jena-jelly11-big             16246 messages; 16246 frames
+OK    officegraph                                rdf4j-nt                     16246 messages
+OK    officegraph                                rdf4j-ttl                    16246 messages
+OK    officegraph                                rdf4j-rdfxml                 16246 messages
+OK    officegraph                                rdf4j-jsonld                 16246 messages
+OK    officegraph                                rdf4j-binary                 16246 messages
+OK    officegraph                                rdf4j-jelly12-packed-small   16246 messages; 282 frames, 0 without a message end, 277 messages over several frames
+OK    officegraph                                rdf4j-jelly12-packed-big     16246 messages; 98 frames, 0 without a message end, 82 messages over several frames
+OK    officegraph                                rdf4j-jelly12-single-small   16246 messages; 16246 frames, 0 without a message end, 0 messages over several frames
+OK    officegraph                                rdf4j-jelly12-single-big     16246 messages; 16246 frames, 0 without a message end, 0 messages over several frames
+OK    officegraph                                rdf4j-jelly11-small          16246 messages; 16246 frames
+OK    officegraph                                rdf4j-jelly11-big            16246 messages; 16246 frames
+OK    openaire-lod                               jena-nt                      5184 messages
+OK    openaire-lod                               jena-ttl                     5184 messages
+OK    openaire-lod                               jena-rdfxml                  5184 messages
+OK    openaire-lod                               jena-jsonld                  5184 messages
+OK    openaire-lod                               jena-thrift                  5184 messages
+OK    openaire-lod                               jena-protobuf                5184 messages
+OK    openaire-lod                               jena-jelly12-packed-small    5184 messages; 180 frames, 1 without a message end, 178 messages over several frames
+OK    openaire-lod                               jena-jelly12-packed-big      5184 messages; 98 frames, 0 without a message end, 93 messages over several frames
+OK    openaire-lod                               jena-jelly12-single-small    5184 messages; 5188 frames, 4 without a message end, 4 messages over several frames
+OK    openaire-lod                               jena-jelly12-single-big      5184 messages; 5184 frames, 0 without a message end, 0 messages over several frames
+OK    openaire-lod                               jena-jelly11-small           5184 messages; 5184 frames
+OK    openaire-lod                               jena-jelly11-big             5184 messages; 5184 frames
+OK    openaire-lod                               rdf4j-nt                     5184 messages
+OK    openaire-lod                               rdf4j-ttl                    5184 messages
+OK    openaire-lod                               rdf4j-rdfxml                 5184 messages
+OK    openaire-lod                               rdf4j-jsonld                 5184 messages
+OK    openaire-lod                               rdf4j-binary                 5184 messages
+OK    openaire-lod                               rdf4j-jelly12-packed-small   5184 messages; 180 frames, 1 without a message end, 178 messages over several frames
+OK    openaire-lod                               rdf4j-jelly12-packed-big     5184 messages; 98 frames, 0 without a message end, 93 messages over several frames
+OK    openaire-lod                               rdf4j-jelly12-single-small   5184 messages; 5188 frames, 4 without a message end, 4 messages over several frames
+OK    openaire-lod                               rdf4j-jelly12-single-big     5184 messages; 5184 frames, 0 without a message end, 0 messages over several frames
+OK    openaire-lod                               rdf4j-jelly11-small          5184 messages; 5184 frames
+OK    openaire-lod                               rdf4j-jelly11-big            5184 messages; 5184 frames
+OK    osm2rdf-denmark                            jena-nt                      3276 messages
+OK    osm2rdf-denmark                            jena-ttl                     3276 messages
+OK    osm2rdf-denmark                            jena-rdfxml                  3276 messages
+OK    osm2rdf-denmark                            jena-jsonld                  3276 messages
+OK    osm2rdf-denmark                            jena-thrift                  3276 messages
+OK    osm2rdf-denmark                            jena-protobuf                3276 messages
+OK    osm2rdf-denmark                            jena-jelly12-packed-small    3276 messages; 436 frames, 92 without a message end, 328 messages over several frames
+OK    osm2rdf-denmark                            jena-jelly12-packed-big      3276 messages; 98 frames, 7 without a message end, 81 messages over several frames
+OK    osm2rdf-denmark                            jena-jelly12-single-small    3276 messages; 3381 frames, 105 without a message end, 21 messages over several frames
+OK    osm2rdf-denmark                            jena-jelly12-single-big      3276 messages; 3276 frames, 0 without a message end, 0 messages over several frames
+OK    osm2rdf-denmark                            jena-jelly11-small           3276 messages; 3276 frames
+OK    osm2rdf-denmark                            jena-jelly11-big             3276 messages; 3276 frames
+OK    osm2rdf-denmark                            rdf4j-nt                     3276 messages
+OK    osm2rdf-denmark                            rdf4j-ttl                    3276 messages
+OK    osm2rdf-denmark                            rdf4j-rdfxml                 3276 messages
+OK    osm2rdf-denmark                            rdf4j-jsonld                 3276 messages
+OK    osm2rdf-denmark                            rdf4j-binary                 3276 messages
+OK    osm2rdf-denmark                            rdf4j-jelly12-packed-small   3276 messages; 436 frames, 92 without a message end, 328 messages over several frames
+OK    osm2rdf-denmark                            rdf4j-jelly12-packed-big     3276 messages; 98 frames, 7 without a message end, 81 messages over several frames
+OK    osm2rdf-denmark                            rdf4j-jelly12-single-small   3276 messages; 3381 frames, 105 without a message end, 21 messages over several frames
+OK    osm2rdf-denmark                            rdf4j-jelly12-single-big     3276 messages; 3276 frames, 0 without a message end, 0 messages over several frames
+OK    osm2rdf-denmark                            rdf4j-jelly11-small          3276 messages; 3276 frames
+OK    osm2rdf-denmark                            rdf4j-jelly11-big            3276 messages; 3276 frames
+OK    assist-iot-weather-graphs                  jena-nt                      863 messages
+OK    assist-iot-weather-graphs                  jena-ttl                     863 messages
+SKIP  assist-iot-weather-graphs                  jena-rdfxml                  triples only
+OK    assist-iot-weather-graphs                  jena-jsonld                  863 messages
+OK    assist-iot-weather-graphs                  jena-thrift                  863 messages
+OK    assist-iot-weather-graphs                  jena-protobuf                863 messages
+OK    assist-iot-weather-graphs                  jena-jelly12-packed-small    863 messages; 1726 frames, 863 without a message end, 863 messages over several frames
+OK    assist-iot-weather-graphs                  jena-jelly12-packed-big      863 messages; 98 frames, 0 without a message end, 94 messages over several frames
+OK    assist-iot-weather-graphs                  jena-jelly12-single-small    863 messages; 1726 frames, 863 without a message end, 863 messages over several frames
+OK    assist-iot-weather-graphs                  jena-jelly12-single-big      863 messages; 863 frames, 0 without a message end, 0 messages over several frames
+OK    assist-iot-weather-graphs                  jena-jelly11-small           863 messages; 863 frames
+OK    assist-iot-weather-graphs                  jena-jelly11-big             863 messages; 863 frames
+OK    assist-iot-weather-graphs                  rdf4j-nt                     863 messages
+OK    assist-iot-weather-graphs                  rdf4j-ttl                    863 messages
+SKIP  assist-iot-weather-graphs                  rdf4j-rdfxml                 triples only
+OK    assist-iot-weather-graphs                  rdf4j-jsonld                 863 messages
+OK    assist-iot-weather-graphs                  rdf4j-binary                 863 messages
+OK    assist-iot-weather-graphs                  rdf4j-jelly12-packed-small   863 messages; 1726 frames, 863 without a message end, 863 messages over several frames
+OK    assist-iot-weather-graphs                  rdf4j-jelly12-packed-big     863 messages; 98 frames, 0 without a message end, 94 messages over several frames
+OK    assist-iot-weather-graphs                  rdf4j-jelly12-single-small   863 messages; 1726 frames, 863 without a message end, 863 messages over several frames
+OK    assist-iot-weather-graphs                  rdf4j-jelly12-single-big     863 messages; 863 frames, 0 without a message end, 0 messages over several frames
+OK    assist-iot-weather-graphs                  rdf4j-jelly11-small          863 messages; 863 frames
+OK    assist-iot-weather-graphs                  rdf4j-jelly11-big            863 messages; 863 frames
+OK    citypulse-traffic-graphs                   jena-nt                      2703 messages
+OK    citypulse-traffic-graphs                   jena-ttl                     2703 messages
+SKIP  citypulse-traffic-graphs                   jena-rdfxml                  triples only
+OK    citypulse-traffic-graphs                   jena-jsonld                  2703 messages
+OK    citypulse-traffic-graphs                   jena-thrift                  2703 messages
+OK    citypulse-traffic-graphs                   jena-protobuf                2703 messages
+OK    citypulse-traffic-graphs                   jena-jelly12-packed-small    2703 messages; 159 frames, 0 without a message end, 158 messages over several frames
+OK    citypulse-traffic-graphs                   jena-jelly12-packed-big      2703 messages; 98 frames, 0 without a message end, 95 messages over several frames
+OK    citypulse-traffic-graphs                   jena-jelly12-single-small    2703 messages; 2703 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic-graphs                   jena-jelly12-single-big      2703 messages; 2703 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic-graphs                   jena-jelly11-small           2703 messages; 2703 frames
+OK    citypulse-traffic-graphs                   jena-jelly11-big             2703 messages; 2703 frames
+OK    citypulse-traffic-graphs                   rdf4j-nt                     2703 messages
+OK    citypulse-traffic-graphs                   rdf4j-ttl                    2703 messages
+SKIP  citypulse-traffic-graphs                   rdf4j-rdfxml                 triples only
+OK    citypulse-traffic-graphs                   rdf4j-jsonld                 2703 messages
+OK    citypulse-traffic-graphs                   rdf4j-binary                 2703 messages
+OK    citypulse-traffic-graphs                   rdf4j-jelly12-packed-small   2703 messages; 159 frames, 0 without a message end, 158 messages over several frames
+OK    citypulse-traffic-graphs                   rdf4j-jelly12-packed-big     2703 messages; 98 frames, 0 without a message end, 95 messages over several frames
+OK    citypulse-traffic-graphs                   rdf4j-jelly12-single-small   2703 messages; 2703 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic-graphs                   rdf4j-jelly12-single-big     2703 messages; 2703 frames, 0 without a message end, 0 messages over several frames
+OK    citypulse-traffic-graphs                   rdf4j-jelly11-small          2703 messages; 2703 frames
+OK    citypulse-traffic-graphs                   rdf4j-jelly11-big            2703 messages; 2703 frames
+OK    nanopubs                                   jena-nt                      2942 messages
+OK    nanopubs                                   jena-ttl                     2942 messages
+SKIP  nanopubs                                   jena-rdfxml                  triples only
+OK    nanopubs                                   jena-jsonld                  2942 messages
+OK    nanopubs                                   jena-thrift                  2942 messages
+OK    nanopubs                                   jena-protobuf                2942 messages
+OK    nanopubs                                   jena-jelly12-packed-small    2942 messages; 5884 frames, 2942 without a message end, 2942 messages over several frames
+OK    nanopubs                                   jena-jelly12-packed-big      2942 messages; 98 frames, 0 without a message end, 92 messages over several frames
+OK    nanopubs                                   jena-jelly12-single-small    2942 messages; 5884 frames, 2942 without a message end, 2942 messages over several frames
+OK    nanopubs                                   jena-jelly12-single-big      2942 messages; 2942 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs                                   jena-jelly11-small           2942 messages; 2942 frames
+OK    nanopubs                                   jena-jelly11-big             2942 messages; 2942 frames
+OK    nanopubs                                   rdf4j-nt                     2942 messages
+OK    nanopubs                                   rdf4j-ttl                    2942 messages
+SKIP  nanopubs                                   rdf4j-rdfxml                 triples only
+OK    nanopubs                                   rdf4j-jsonld                 2942 messages
+OK    nanopubs                                   rdf4j-binary                 2942 messages
+OK    nanopubs                                   rdf4j-jelly12-packed-small   2942 messages; 5884 frames, 2942 without a message end, 2942 messages over several frames
+OK    nanopubs                                   rdf4j-jelly12-packed-big     2942 messages; 98 frames, 0 without a message end, 92 messages over several frames
+OK    nanopubs                                   rdf4j-jelly12-single-small   2942 messages; 5884 frames, 2942 without a message end, 2942 messages over several frames
+OK    nanopubs                                   rdf4j-jelly12-single-big     2942 messages; 2942 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs                                   rdf4j-jelly11-small          2942 messages; 2942 frames
+OK    nanopubs                                   rdf4j-jelly11-big            2942 messages; 2942 frames
+OK    nanopubs/empty-messages                    jena-nt                      10 messages
+OK    nanopubs/empty-messages                    jena-ttl                     10 messages
+SKIP  nanopubs/empty-messages                    jena-rdfxml                  triples only
+OK    nanopubs/empty-messages                    jena-jsonld                  10 messages
+OK    nanopubs/empty-messages                    jena-thrift                  10 messages
+OK    nanopubs/empty-messages                    jena-protobuf                10 messages
+OK    nanopubs/empty-messages                    jena-jelly12-packed-small    10 messages; 3 frames, 1 without a message end, 1 messages over several frames
+OK    nanopubs/empty-messages                    jena-jelly12-packed-big      10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/empty-messages                    jena-jelly12-single-small    10 messages; 11 frames, 1 without a message end, 1 messages over several frames
+OK    nanopubs/empty-messages                    jena-jelly12-single-big      10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/empty-messages                    jena-jelly11-small           10 messages; 10 frames
+OK    nanopubs/empty-messages                    jena-jelly11-big             10 messages; 10 frames
+OK    nanopubs/empty-messages                    rdf4j-nt                     10 messages
+OK    nanopubs/empty-messages                    rdf4j-ttl                    10 messages
+SKIP  nanopubs/empty-messages                    rdf4j-rdfxml                 triples only
+OK    nanopubs/empty-messages                    rdf4j-jsonld                 10 messages
+OK    nanopubs/empty-messages                    rdf4j-binary                 10 messages
+OK    nanopubs/empty-messages                    rdf4j-jelly12-packed-small   10 messages; 3 frames, 1 without a message end, 1 messages over several frames
+OK    nanopubs/empty-messages                    rdf4j-jelly12-packed-big     10 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/empty-messages                    rdf4j-jelly12-single-small   10 messages; 11 frames, 1 without a message end, 1 messages over several frames
+OK    nanopubs/empty-messages                    rdf4j-jelly12-single-big     10 messages; 10 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/empty-messages                    rdf4j-jelly11-small          10 messages; 10 frames
+OK    nanopubs/empty-messages                    rdf4j-jelly11-big            10 messages; 10 frames
+OK    nanopubs/only-empty                        jena-nt                      3 messages
+OK    nanopubs/only-empty                        jena-ttl                     3 messages
+SKIP  nanopubs/only-empty                        jena-rdfxml                  triples only
+OK    nanopubs/only-empty                        jena-jsonld                  3 messages
+OK    nanopubs/only-empty                        jena-thrift                  3 messages
+OK    nanopubs/only-empty                        jena-protobuf                3 messages
+OK    nanopubs/only-empty                        jena-jelly12-packed-small    3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        jena-jelly12-packed-big      3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        jena-jelly12-single-small    3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        jena-jelly12-single-big      3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        jena-jelly11-small           3 messages; 3 frames
+OK    nanopubs/only-empty                        jena-jelly11-big             3 messages; 3 frames
+OK    nanopubs/only-empty                        rdf4j-nt                     3 messages
+OK    nanopubs/only-empty                        rdf4j-ttl                    3 messages
+SKIP  nanopubs/only-empty                        rdf4j-rdfxml                 triples only
+OK    nanopubs/only-empty                        rdf4j-jsonld                 3 messages
+OK    nanopubs/only-empty                        rdf4j-binary                 3 messages
+OK    nanopubs/only-empty                        rdf4j-jelly12-packed-small   3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        rdf4j-jelly12-packed-big     3 messages; 1 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        rdf4j-jelly12-single-small   3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        rdf4j-jelly12-single-big     3 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/only-empty                        rdf4j-jelly11-small          3 messages; 3 frames
+OK    nanopubs/only-empty                        rdf4j-jelly11-big            3 messages; 3 frames
+OK    nanopubs/long-messages                     jena-nt                      6 messages
+OK    nanopubs/long-messages                     jena-ttl                     6 messages
+SKIP  nanopubs/long-messages                     jena-rdfxml                  triples only
+OK    nanopubs/long-messages                     jena-jsonld                  6 messages
+OK    nanopubs/long-messages                     jena-thrift                  6 messages
+OK    nanopubs/long-messages                     jena-protobuf                6 messages
+OK    nanopubs/long-messages                     jena-jelly12-packed-small    6 messages; 442 frames, 439 without a message end, 2 messages over several frames
+OK    nanopubs/long-messages                     jena-jelly12-packed-big      6 messages; 8 frames, 5 without a message end, 2 messages over several frames
+OK    nanopubs/long-messages                     jena-jelly12-single-small    6 messages; 447 frames, 441 without a message end, 2 messages over several frames
+OK    nanopubs/long-messages                     jena-jelly12-single-big      6 messages; 6 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/long-messages                     jena-jelly11-small           6 messages; 6 frames
+OK    nanopubs/long-messages                     jena-jelly11-big             6 messages; 6 frames
+OK    nanopubs/long-messages                     rdf4j-nt                     6 messages
+OK    nanopubs/long-messages                     rdf4j-ttl                    6 messages
+SKIP  nanopubs/long-messages                     rdf4j-rdfxml                 triples only
+OK    nanopubs/long-messages                     rdf4j-jsonld                 6 messages
+OK    nanopubs/long-messages                     rdf4j-binary                 6 messages
+OK    nanopubs/long-messages                     rdf4j-jelly12-packed-small   6 messages; 442 frames, 439 without a message end, 2 messages over several frames
+OK    nanopubs/long-messages                     rdf4j-jelly12-packed-big     6 messages; 8 frames, 5 without a message end, 2 messages over several frames
+OK    nanopubs/long-messages                     rdf4j-jelly12-single-small   6 messages; 447 frames, 441 without a message end, 2 messages over several frames
+OK    nanopubs/long-messages                     rdf4j-jelly12-single-big     6 messages; 6 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/long-messages                     rdf4j-jelly11-small          6 messages; 6 frames
+OK    nanopubs/long-messages                     rdf4j-jelly11-big            6 messages; 6 frames
+OK    nanopubs/frame-edges                       jena-nt                      9 messages
+OK    nanopubs/frame-edges                       jena-ttl                     9 messages
+SKIP  nanopubs/frame-edges                       jena-rdfxml                  triples only
+OK    nanopubs/frame-edges                       jena-jsonld                  9 messages
+OK    nanopubs/frame-edges                       jena-thrift                  9 messages
+OK    nanopubs/frame-edges                       jena-protobuf                9 messages
+OK    nanopubs/frame-edges                       jena-jelly12-packed-small    9 messages; 362 frames, 357 without a message end, 5 messages over several frames
+OK    nanopubs/frame-edges                       jena-jelly12-packed-big      9 messages; 7 frames, 2 without a message end, 2 messages over several frames
+OK    nanopubs/frame-edges                       jena-jelly12-single-small    9 messages; 369 frames, 360 without a message end, 5 messages over several frames
+OK    nanopubs/frame-edges                       jena-jelly12-single-big      9 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/frame-edges                       jena-jelly11-small           9 messages; 9 frames
+OK    nanopubs/frame-edges                       jena-jelly11-big             9 messages; 9 frames
+OK    nanopubs/frame-edges                       rdf4j-nt                     9 messages
+OK    nanopubs/frame-edges                       rdf4j-ttl                    9 messages
+SKIP  nanopubs/frame-edges                       rdf4j-rdfxml                 triples only
+OK    nanopubs/frame-edges                       rdf4j-jsonld                 9 messages
+OK    nanopubs/frame-edges                       rdf4j-binary                 9 messages
+OK    nanopubs/frame-edges                       rdf4j-jelly12-packed-small   9 messages; 362 frames, 357 without a message end, 5 messages over several frames
+OK    nanopubs/frame-edges                       rdf4j-jelly12-packed-big     9 messages; 7 frames, 2 without a message end, 2 messages over several frames
+OK    nanopubs/frame-edges                       rdf4j-jelly12-single-small   9 messages; 369 frames, 360 without a message end, 5 messages over several frames
+OK    nanopubs/frame-edges                       rdf4j-jelly12-single-big     9 messages; 9 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/frame-edges                       rdf4j-jelly11-small          9 messages; 9 frames
+OK    nanopubs/frame-edges                       rdf4j-jelly11-big            9 messages; 9 frames
+OK    nanopubs/one-statement                     jena-nt                      3000 messages
+OK    nanopubs/one-statement                     jena-ttl                     3000 messages
+SKIP  nanopubs/one-statement                     jena-rdfxml                  triples only
+OK    nanopubs/one-statement                     jena-jsonld                  3000 messages
+OK    nanopubs/one-statement                     jena-thrift                  3000 messages
+OK    nanopubs/one-statement                     jena-protobuf                3000 messages
+OK    nanopubs/one-statement                     jena-jelly12-packed-small    3000 messages; 177 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     jena-jelly12-packed-big      3000 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     jena-jelly12-single-small    3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     jena-jelly12-single-big      3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     jena-jelly11-small           3000 messages; 3000 frames
+OK    nanopubs/one-statement                     jena-jelly11-big             3000 messages; 3000 frames
+OK    nanopubs/one-statement                     rdf4j-nt                     3000 messages
+OK    nanopubs/one-statement                     rdf4j-ttl                    3000 messages
+SKIP  nanopubs/one-statement                     rdf4j-rdfxml                 triples only
+OK    nanopubs/one-statement                     rdf4j-jsonld                 3000 messages
+OK    nanopubs/one-statement                     rdf4j-binary                 3000 messages
+OK    nanopubs/one-statement                     rdf4j-jelly12-packed-small   3000 messages; 177 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     rdf4j-jelly12-packed-big     3000 messages; 3 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     rdf4j-jelly12-single-small   3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     rdf4j-jelly12-single-big     3000 messages; 3000 frames, 0 without a message end, 0 messages over several frames
+OK    nanopubs/one-statement                     rdf4j-jelly11-small          3000 messages; 3000 frames
+OK    nanopubs/one-statement                     rdf4j-jelly11-big            3000 messages; 3000 frames
+OK    nanopubs/one-huge                          jena-nt                      1 messages
+OK    nanopubs/one-huge                          jena-ttl                     1 messages
+SKIP  nanopubs/one-huge                          jena-rdfxml                  triples only
+OK    nanopubs/one-huge                          jena-jsonld                  1 messages
+OK    nanopubs/one-huge                          jena-thrift                  1 messages
+OK    nanopubs/one-huge                          jena-protobuf                1 messages
+OK    nanopubs/one-huge                          jena-jelly12-packed-small    1 messages; 1177 frames, 1176 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          jena-jelly12-packed-big      1 messages; 20 frames, 19 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          jena-jelly12-single-small    1 messages; 1177 frames, 1176 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          jena-jelly12-single-big      1 messages; 2 frames, 1 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          jena-jelly11-small           1 messages; 1 frames
+OK    nanopubs/one-huge                          jena-jelly11-big             1 messages; 1 frames
+OK    nanopubs/one-huge                          rdf4j-nt                     1 messages
+OK    nanopubs/one-huge                          rdf4j-ttl                    1 messages
+SKIP  nanopubs/one-huge                          rdf4j-rdfxml                 triples only
+OK    nanopubs/one-huge                          rdf4j-jsonld                 1 messages
+OK    nanopubs/one-huge                          rdf4j-binary                 1 messages
+OK    nanopubs/one-huge                          rdf4j-jelly12-packed-small   1 messages; 1177 frames, 1176 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          rdf4j-jelly12-packed-big     1 messages; 20 frames, 19 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          rdf4j-jelly12-single-small   1 messages; 1177 frames, 1176 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          rdf4j-jelly12-single-big     1 messages; 2 frames, 1 without a message end, 1 messages over several frames
+OK    nanopubs/one-huge                          rdf4j-jelly11-small          1 messages; 1 frames
+OK    nanopubs/one-huge                          rdf4j-jelly11-big            1 messages; 1 frames
+
+0 failing combinations

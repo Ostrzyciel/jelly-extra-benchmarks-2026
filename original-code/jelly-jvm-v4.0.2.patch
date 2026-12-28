@@ -1,0 +1,2694 @@
+diff --git a/build.sbt b/build.sbt
+index 6759364a..09b3c985 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -719,6 +719,21 @@ lazy val jmh = (project in file("jmh"))
+     rdf4jSparql % "compile->compile;compile->test",
+   )
+ 
++// Kafka and gRPC benchmarks of RDF message streams. The sender and the receiver are separate
++// processes, see network-bench/README.md.
++lazy val networkBench = (project in file("network-bench"))
++  .settings(
++    publishArtifact := false,
++    name := "jelly-network-bench",
++    description := "Kafka and gRPC benchmarks for Jelly-JVM.",
++    libraryDependencies ++= Seq(
++      "org.apache.kafka" % "kafka-clients" % "4.2.0",
++      "org.slf4j" % "slf4j-simple" % "2.0.17",
++    ),
++    commonSettings,
++  )
++  .dependsOn(jmh, grpc, stream)
++
+ lazy val grpc = (project in file("pekko-grpc"))
+   .settings(
+     name := "jelly-pekko-grpc",
+diff --git a/jmh/src/main/java/eu/neverblink/jelly/jmh/MessageCounter.java b/jmh/src/main/java/eu/neverblink/jelly/jmh/MessageCounter.java
+new file mode 100644
+index 00000000..d216eb15
+--- /dev/null
++++ b/jmh/src/main/java/eu/neverblink/jelly/jmh/MessageCounter.java
+@@ -0,0 +1,25 @@
++package eu.neverblink.jelly.jmh;
++
++import org.openjdk.jmh.annotations.AuxCounters;
++import org.openjdk.jmh.annotations.Level;
++import org.openjdk.jmh.annotations.Scope;
++import org.openjdk.jmh.annotations.Setup;
++import org.openjdk.jmh.annotations.State;
++
++/**
++ * Counts statements and messages processed by a benchmark, so that JMH reports both rates next to
++ * the primary result (whole streams per second). See {@link CellCounter} for why this is needed.
++ */
++@State(Scope.Thread)
++@AuxCounters(AuxCounters.Type.OPERATIONS)
++public class MessageCounter {
++
++    public long statements;
++    public long messages;
++
++    @Setup(Level.Iteration)
++    public void reset() {
++        statements = 0;
++        messages = 0;
++    }
++}
+diff --git a/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageData.scala b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageData.scala
+new file mode 100644
+index 00000000..2095c980
+--- /dev/null
++++ b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageData.scala
+@@ -0,0 +1,167 @@
++package eu.neverblink.jelly.jmh.messages
++
++import eu.neverblink.jelly.convert.jena.JenaConverterFactory
++import eu.neverblink.jelly.convert.rdf4j.Rdf4jConverterFactory
++import eu.neverblink.jelly.core.{JellyConverterFactory, JellyOptions}
++import eu.neverblink.jelly.core.RdfHandler.AnyStatementHandler
++import eu.neverblink.jelly.core.proto.v1.RdfStreamFrame
++import eu.neverblink.jelly.jmh.sparql.RiverBenchData
++import org.apache.jena.graph.{Node, Triple}
++import org.apache.jena.sparql.core.Quad
++import org.eclipse.rdf4j.model.{IRI, Resource, Statement, Value}
++import org.eclipse.rdf4j.model.impl.SimpleValueFactory
++
++import java.io.{BufferedInputStream, FileInputStream}
++import java.nio.file.Path
++import java.util.Properties
++import java.util.zip.GZIPInputStream
++import scala.collection.mutable
++import scala.reflect.ClassTag
++
++/** Original messages of the RiverBench datasets, for the message stream benchmarks.
++  *
++  * The local files are RiverBench's own Jelly distributions, in which every frame is one element of
++  * the stream, that is, one original message. They are never split, merged or regrouped here.
++  *
++  * As in the flat benchmarks ([[eu.neverblink.jelly.jmh.rdf.RdfBenchData]]), the statements are
++  * decoded from Jelly, so a term that occurs many times is often one shared object.
++  */
++object MessageData:
++
++  /** @param name
++    *   the dataset
++    * @param quads
++    *   whether the messages are RDF datasets (quads) or RDF graphs (triples)
++    * @param prefixes
++    *   (prefix, namespace) pairs, given to every writer that can use them, except Jelly
++    */
++  final class Data(
++      val name: String,
++      val quads: Boolean,
++      val prefixes: Seq[(String, String)],
++      jena: => Array[Array[Quad]] | Array[Array[Triple]],
++      rdf4jMessages: => Array[Array[Statement]],
++  ):
++    private lazy val jenaMessages = jena
++    def jenaTriples: Array[Array[Triple]] =
++      require(!quads, s"'$name' is made of quads")
++      jenaMessages.asInstanceOf[Array[Array[Triple]]]
++    def jenaQuads: Array[Array[Quad]] =
++      require(quads, s"'$name' is made of triples")
++      jenaMessages.asInstanceOf[Array[Array[Quad]]]
++    lazy val rdf4j: Array[Array[Statement]] = rdf4jMessages
++
++  /** @param minStatements
++    *   stop after the first message with which there are at least this many statements
++    * @param maxMessages
++    *   stop after this many messages, even if there are fewer statements
++    */
++  final case class Limit(minStatements: Int, maxMessages: Int = Int.MaxValue)
++
++  def load(dataset: String, limit: Limit): Data =
++    val quads = isQuads(dataset)
++    Data(
++      dataset,
++      quads,
++      RiverBenchData.prefixes(dataset),
++      if quads then loadJenaQuads(dataset, limit) else loadJenaTriples(dataset, limit),
++      loadRdf4j(dataset, limit),
++    )
++
++  private val cacheDir: Path =
++    val props = Properties()
++    val in = getClass.getResourceAsStream("/riverbench.properties")
++    try props.load(in)
++    finally in.close()
++    Path.of(sys.props.getOrElse("jelly.bench.data", props.getProperty("dir")))
++
++  private val supportedOptions = JellyOptions.DEFAULT_SUPPORTED_OPTIONS
++    .clone()
++    .setMaxNameTableSize(1 << 16)
++    .setMaxPrefixTableSize(1 << 16)
++
++  private def isQuads(dataset: String): Boolean =
++    var quads = false
++    val _ = loadMessages[Node, AnyRef](
++      dataset,
++      Limit(1),
++      JenaConverterFactory.getInstance(),
++      (_, _, _) => "",
++      (_, _, _, _) => { quads = true; "" },
++    )
++    quads
++
++  private def loadJenaTriples(dataset: String, limit: Limit): Array[Array[Triple]] =
++    loadMessages[Node, Triple](
++      dataset,
++      limit,
++      JenaConverterFactory.getInstance(),
++      (s, p, o) => Triple.create(s, p, o),
++      (_, _, _, _) => throw IllegalStateException(s"'$dataset' has quads"),
++    )
++
++  private def loadJenaQuads(dataset: String, limit: Limit): Array[Array[Quad]] =
++    loadMessages[Node, Quad](
++      dataset,
++      limit,
++      JenaConverterFactory.getInstance(),
++      (_, _, _) => throw IllegalStateException(s"'$dataset' has triples"),
++      (s, p, o, g) =>
++        Quad.create(
++          if g == null || Quad.isDefaultGraph(g) then Quad.defaultGraphNodeGenerated else g,
++          s,
++          p,
++          o,
++        ),
++    )
++
++  private def loadRdf4j(dataset: String, limit: Limit): Array[Array[Statement]] =
++    val vf = SimpleValueFactory.getInstance()
++    loadMessages[Value, Statement](
++      dataset,
++      limit,
++      Rdf4jConverterFactory.getInstance(),
++      (s, p, o) => vf.createStatement(s.asInstanceOf[Resource], p.asInstanceOf[IRI], o),
++      (s, p, o, g) =>
++        if g == null then vf.createStatement(s.asInstanceOf[Resource], p.asInstanceOf[IRI], o)
++        else
++          vf.createStatement(
++            s.asInstanceOf[Resource],
++            p.asInstanceOf[IRI],
++            o,
++            g.asInstanceOf[Resource],
++          ),
++    )
++
++  private def loadMessages[TNode, TStatement: ClassTag](
++      dataset: String,
++      limit: Limit,
++      factory: JellyConverterFactory[TNode, ?, ?, ?],
++      triple: (TNode, TNode, TNode) => TStatement,
++      quad: (TNode, TNode, TNode, TNode) => TStatement,
++  ): Array[Array[TStatement]] =
++    val messages = mutable.ArrayBuffer.empty[Array[TStatement]]
++    val current = mutable.ArrayBuffer.empty[TStatement]
++    var statements = 0L
++    val decoder = factory.anyStatementDecoder(
++      new AnyStatementHandler[TNode]:
++        override def handleTriple(s: TNode, p: TNode, o: TNode): Unit = current += triple(s, p, o)
++        override def handleQuad(s: TNode, p: TNode, o: TNode, g: TNode): Unit =
++          current += quad(s, p, o, g)
++      ,
++      supportedOptions,
++    )
++    val file = cacheDir.resolve(s"$dataset.jelly.gz").toFile
++    val in = BufferedInputStream(GZIPInputStream(FileInputStream(file), 1 << 16), 1 << 16)
++    try
++      var frame = RdfStreamFrame.parseDelimitedFrom(in)
++      while frame != null do
++        decoder.ingestFrame(frame)
++        messages += current.toArray
++        statements += current.size
++        current.clear()
++        frame =
++          if statements >= limit.minStatements || messages.size >= limit.maxMessages then null
++          else RdfStreamFrame.parseDelimitedFrom(in)
++    finally in.close()
++    messages.toArray
+diff --git a/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageFormatBench.scala b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageFormatBench.scala
+new file mode 100644
+index 00000000..c8c73770
+--- /dev/null
++++ b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageFormatBench.scala
+@@ -0,0 +1,92 @@
++package eu.neverblink.jelly.jmh.messages
++
++import eu.neverblink.jelly.jmh.{CommonParams, MessageCounter}
++import org.openjdk.jmh.annotations.*
++import org.openjdk.jmh.infra.Blackhole
++
++import java.io.OutputStream
++import scala.compiletime.uninitialized
++
++/** Throughput of streams of RDF messages, in statements and in messages per second (see
++  * [[MessageCounter]]). The JVM flags and iterations are those of the flat benchmarks.
++  *
++  * The full round-trip check of every combination is a separate program, [[MessageRoundTripCheck]].
++  * Here, setup only checks that the right number of statements and messages comes back. That uses
++  * the measured read method itself, so the JIT does not see any other sink.
++  */
++object MessageFormatBench:
++
++  @State(Scope.Benchmark)
++  abstract class Input:
++    @Param(Array("muziekweb"))
++    var dataset: String = uninitialized
++
++    /** Whole messages are taken until there are at least this many statements. */
++    @Param(Array("100000"))
++    var minStatements: Int = uninitialized
++
++    @Param(Array("jena-nt"))
++    var method: String = uninitialized
++
++    var impl: MessageMethods.Method = uninitialized
++    var data: MessageData.Data = uninitialized
++    var messages: Int = uninitialized
++    var statements: Long = uninitialized
++
++    protected def load(): Unit =
++      impl = MessageMethods(method)
++      data = MessageData.load(dataset, MessageData.Limit(minStatements))
++      impl.prepare(data)
++      val sizes =
++        if impl.library == "rdf4j" then data.rdf4j.map(_.length)
++        else if data.quads then data.jenaQuads.map(_.length)
++        else data.jenaTriples.map(_.length)
++      messages = sizes.length
++      statements = sizes.map(_.toLong).sum
++
++  @State(Scope.Benchmark)
++  class WriteInput extends Input:
++    @Setup(Level.Trial)
++    def setup(): Unit = load()
++
++  @State(Scope.Benchmark)
++  class ReadInput extends Input:
++    var encoded: Array[Array[Byte]] = uninitialized
++    var quads: Boolean = uninitialized
++
++    /** Statements in the bytes: fewer than in the data if the writer dropped duplicates. */
++    var statementsRead: Long = uninitialized
++
++    @Setup(Level.Trial)
++    def setup(blackhole: Blackhole): Unit =
++      load()
++      quads = data.quads
++      encoded = impl.encode(data)
++      val count = impl.read(encoded, quads, blackhole)
++      // Flat streams have no messages
++      val expected = if MessageMethods.flat.contains(impl) then 0 else messages
++      if count.messages != expected then
++        throw IllegalStateException(s"read ${count.messages} messages, wrote $expected")
++      if count.statements > statements || (count.statements < statements && !impl.buffers) then
++        throw IllegalStateException(s"read ${count.statements} statements, wrote $statements")
++      statementsRead = count.statements
++      // The reader does not need the statements anymore
++      data = null
++
++class MessageFormatBench extends CommonParams:
++  import MessageFormatBench.*
++
++  /** Messages -> bytes. Counts every statement given to the writer. */
++  @Benchmark
++  def write(input: WriteInput, counter: MessageCounter): Unit =
++    input.impl.write(input.data, OutputStream.nullOutputStream())
++    counter.statements += input.statements
++    counter.messages += input.messages
++
++  /** Bytes -> messages. Counts the statements that are in the bytes. */
++  @Benchmark
++  def read(input: ReadInput, counter: MessageCounter, blackhole: Blackhole): Unit =
++    val count = input.impl.read(input.encoded, input.quads, blackhole)
++    blackhole.consume(count)
++    counter.statements += input.statementsRead
++    counter.messages += input.messages
+diff --git a/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageLog.scala b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageLog.scala
+new file mode 100644
+index 00000000..2d5e0935
+--- /dev/null
++++ b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageLog.scala
+@@ -0,0 +1,186 @@
++package eu.neverblink.jelly.jmh.messages
++
++import eu.neverblink.jelly.jmh.FairSettings
++import org.apache.jena.graph.Triple
++import org.apache.jena.riot.system.{ErrorHandlerFactory, StreamRDFBase}
++import org.apache.jena.riot.{Lang, RDFParser}
++import org.apache.jena.sparql.core.Quad
++
++import java.io.ByteArrayOutputStream
++import java.nio.charset.StandardCharsets.UTF_8
++import scala.collection.mutable
++import scala.util.Try
++
++/** Text logs of RDF messages, as defined by the RDF Messages draft of 15 December 2026
++  * (https://w3c-cg.github.io/rsp/spec/serializations/turtle): a `VERSION` line, then the messages,
++  * each ended with a `MESSAGE` line.
++  *
++  * Jena and RDF4J have no support for these logs, so they are put together from documents written
++  * with the libraries' normal writers. A Turtle or TriG log states the prefixes only once. The logs
++  * are only used in the size report.
++  *
++  * The reader here is only meant for checking: it expects each delimiter on a line of its own.
++  * Running this object checks the reader and the writer against the test cases in the draft
++  * (https://w3c-cg.github.io/rsp/spec/serializations/turtle-tests).
++  */
++object MessageLog:
++
++  // The datasets are RDF 1.1
++  private val header = "VERSION \"1.1-messages\"\n"
++  private val delimiter = "MESSAGE\n"
++  private val prefixLine = """(?i)^\s*@?prefix\s.*""".r
++
++  /** @param documents
++    *   the messages, each as a complete document in the same format
++    */
++  def write(documents: Array[Array[Byte]]): Array[Byte] =
++    val out = ByteArrayOutputStream()
++    out.write(header.getBytes(UTF_8))
++    var prefixes: Option[Seq[String]] = None
++    for document <- documents do
++      val lines = String(document, UTF_8).linesWithSeparators.toSeq
++      val (head, body) = lines.span(l => l.isBlank || prefixLine.matches(l.stripLineEnd))
++      val declared = head.filterNot(_.isBlank)
++      if prefixes.isEmpty then
++        prefixes = Some(declared)
++        declared.foreach(l => out.write(l.getBytes(UTF_8)))
++      else if !prefixes.contains(declared) then
++        throw IllegalStateException(s"The prefixes changed: $declared")
++      body.foreach(l => out.write(l.getBytes(UTF_8)))
++      if body.nonEmpty && !body.last.endsWith("\n") then out.write('\n')
++      out.write(delimiter.getBytes(UTF_8))
++    out.toByteArray
++
++  /** Reads a log into messages, each a sequence of quads or triples. */
++  def read(log: String, lang: Lang): IndexedSeq[IndexedSeq[AnyRef]] =
++    val versionLine = """(?i)^\s*(?:VERSION\s+"([^"]*)"|@version\s+"([^"]*)"\s*\.)\s*(#.*)?$""".r
++    val delimiterLine = """^\s*(?:MESSAGE|@message\s*\.)\s*(#.*)?$""".r
++    val messages = mutable.ArrayBuffer.empty[IndexedSeq[AnyRef]]
++    val prefixes = mutable.ArrayBuffer.empty[String]
++    val chunk = StringBuilder()
++    var messagesMode = false
++
++    def parseChunk(): IndexedSeq[AnyRef] =
++      val statements = mutable.ArrayBuffer.empty[AnyRef]
++      // Prefixes declared in earlier messages stay in effect, blank node labels do not
++      RDFParser
++        .fromString(prefixes.mkString("", "\n", "\n") + chunk.result(), lang)
++        .errorHandler(ErrorHandlerFactory.errorHandlerStrictNoLogging)
++        .parse(new StreamRDFBase:
++          override def triple(t: Triple): Unit = statements += t
++          override def quad(q: Quad): Unit = statements += q)
++      prefixes ++= chunk.result().linesIterator.filter(prefixLine.matches)
++      chunk.clear()
++      statements.toIndexedSeq
++
++    for line <- log.split("\n", -1) do
++      line match
++        case versionLine(a, b, _) => messagesMode = Option(a).getOrElse(b).endsWith("-messages")
++        case delimiterLine(_) if messagesMode => messages += parseChunk()
++        case _ => chunk.append(line).append('\n')
++    val last = parseChunk()
++    if last.nonEmpty then messages += last
++    messages.toIndexedSeq
++
++  // ------------------------------------------------------------ the draft's test cases
++
++  private val ex = "http://example.org/"
++  private def t(s: String, p: String, o: String, g: String = ""): String =
++    s"<$ex$s> <$ex$p> <$ex$o>" + (if g.isEmpty then "" else s" <$ex$g>") + " ."
++  private val v12 = "VERSION \"1.2-messages\"\n"
++
++  private final case class Case(id: String, langs: Seq[Lang], input: String, expected: Seq[Int])
++  private val line = Seq(Lang.NQUADS, Lang.TRIG)
++
++  private val cases = Seq(
++    Case("2.1", line, s"$v12${t("s1", "p", "o1")}\n", Seq(1)),
++    Case("2.2", line, s"$v12${t("s1", "p", "o1")}\nMESSAGE\n${t("s2", "p", "o2")}\n", Seq(1, 1)),
++    Case(
++      "2.3",
++      Seq(Lang.TURTLE, Lang.TRIG),
++      s"@version \"1.2-messages\" .\n@prefix ex: <$ex> .\n\nex:s1 ex:p ex:o1 .\n@message .\n" +
++        "ex:s2 ex:p ex:o2 .\n",
++      Seq(1, 1),
++    ),
++    Case("2.4", line, s"${v12}MESSAGE\n${t("s1", "p", "o1")}\n", Seq(0, 1)),
++    Case(
++      "2.5",
++      line,
++      s"$v12${t("s1", "p", "o1")}\nMESSAGE\nMESSAGE\n${t("s2", "p", "o2")}\n",
++      Seq(1, 0, 1),
++    ),
++    Case("2.6", line, s"$v12${t("s1", "p", "o1")}\nMESSAGE\n", Seq(1)),
++    Case(
++      "2.7",
++      Seq(Lang.NQUADS),
++      s"$v12${t("s1", "p", "o1", "g1")}\nMESSAGE\n${t("s2", "p", "o2", "g2")}\n",
++      Seq(1, 1),
++    ),
++    Case(
++      "2.8",
++      Seq(Lang.TRIG),
++      s"${v12}PREFIX ex: <$ex>\n\nex:s1 ex:p ex:o1 .\nex:g {\n  ex:s2 ex:p ex:o2 .\n" +
++        "  ex:s3 ex:p ex:o3 .\n}\nMESSAGE\nex:s4 ex:p ex:o4 .\n",
++      Seq(3, 1),
++    ),
++    Case(
++      "2.9",
++      line,
++      s"${v12}_:b0 <${ex}p> <${ex}o1> .\nMESSAGE\n_:b0 <${ex}p> <${ex}o2> .\n",
++      Seq(1, 1),
++    ),
++    Case(
++      "2.10",
++      Seq(Lang.TRIG),
++      s"${v12}PREFIX ex: <${ex}one/>\nex:s ex:p ex:o .\nMESSAGE\nPREFIX ex: <${ex}two/>\n" +
++        "ex:s ex:p ex:o .\n",
++      Seq(1, 1),
++    ),
++    Case(
++      "2.11",
++      Seq(Lang.TRIG),
++      s"$v12<${ex}g> {\n  ${t("a", "b", "c")}\n}\nMESSAGE\n${t("d", "e", "f")}\n",
++      Seq(1, 1),
++    ),
++  )
++
++  private val errors = Seq(
++    "4.1" -> s"${t("s", "p", "o")}\nMESSAGE\n",
++    "4.2" -> s"$v12${t("s", "p", "o")}\n@message <${ex}invalid>\n",
++    "4.3" -> s"$v12<${ex}g> {\n  ${t("a", "b", "c")}\nMESSAGE\n  ${t("d", "e", "f")}\n}\n",
++  )
++
++  /** Whether the draft's test cases pass, with one line of text for each. */
++  def selfTest(): Seq[(Boolean, String)] =
++    val parsed = cases.flatMap(c => c.langs.map(l => c -> l)).map { (c, lang) =>
++      val result = Try(read(c.input, lang))
++      var ok = result.toOption.map(_.map(_.size)).contains(c.expected)
++      def subject(i: Int) = result.get(i).head match
++        case t: Triple => t.getSubject
++        case q: Quad => q.getSubject
++      if ok && c.id == "2.9" then ok = subject(0).isBlank && subject(0) != subject(1)
++      if ok && c.id == "2.10" then
++        ok = subject(0).getURI == s"${ex}one/s" && subject(1).getURI == s"${ex}two/s"
++      ok -> s"read ${c.id} ${lang.getName}: ${result.map(_.map(_.size).mkString(", "))}"
++    }
++    val rejected = errors.map { (id, input) =>
++      val result = Try(read(input, Lang.TRIG))
++      result.isFailure -> s"reject $id: ${if result.isFailure then "parse error" else "accepted"}"
++    }
++    // Section 3: what the writer writes must come back as the same messages
++    val documents = Seq(
++      Seq(t("s1", "p", "o1") + "\n", "", t("s2", "p", "o2") + "\n"),
++      Seq(t("a", "b", "c", "g") + "\n", t("d", "e", "f", "g") + "\n"),
++    )
++    val written = documents.zipWithIndex.map { (d, i) =>
++      val messages = read(String(write(d.map(_.getBytes(UTF_8)).toArray), UTF_8), Lang.NQUADS)
++      val expected = d.map(text => read(s"$v12$text", Lang.NQUADS).flatten)
++      (messages == expected) -> s"write 3/${i + 1}: ${messages.map(_.size).mkString(", ")}"
++    }
++    parsed ++ rejected ++ written
++
++  def main(args: Array[String]): Unit =
++    FairSettings.initJena()
++    val results = selfTest()
++    for (ok, text) <- results do println(s"${if ok then "OK  " else "FAIL"} $text")
++    if results.exists(!_._1) then sys.exit(1)
+diff --git a/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageMethods.scala b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageMethods.scala
+new file mode 100644
+index 00000000..2aa4a389
+--- /dev/null
++++ b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageMethods.scala
+@@ -0,0 +1,637 @@
++package eu.neverblink.jelly.jmh.messages
++
++import eu.neverblink.jelly.convert.jena.JenaConverterFactory
++import eu.neverblink.jelly.convert.jena.riot.JellyLanguage
++import eu.neverblink.jelly.convert.rdf4j.Rdf4jConverterFactory
++import eu.neverblink.jelly.core.*
++import eu.neverblink.jelly.core.RdfHandler.AnyStatementHandler
++import eu.neverblink.jelly.core.memory.{EncoderAllocator, RowBuffer}
++import eu.neverblink.jelly.core.proto.v1.*
++import eu.neverblink.jelly.core.utils.IoUtils
++import eu.neverblink.jelly.jmh.{FairSettings, UnsyncByteArrayInputStream}
++import eu.neverblink.protoc.java.runtime.{DelimitedMessageWriter, MessageFactory, ProtobufUtil}
++import org.apache.jena.graph.{Node, Triple}
++import org.apache.jena.riot.system.{StreamRDFBase, StreamRDFWriter}
++import org.apache.jena.riot.{RDFFormat, RDFParserBuilder, RDFWriter}
++import org.apache.jena.sparql.core.{DatasetGraphFactory, Quad}
++import org.apache.jena.sparql.graph.GraphFactory
++import org.eclipse.rdf4j.model.{Statement, Value}
++import org.eclipse.rdf4j.rio.helpers.AbstractRDFHandler
++import org.eclipse.rdf4j.rio.{Rio, WriterConfig, RDFFormat as Rdf4jFormat}
++import org.openjdk.jmh.infra.Blackhole
++
++import java.io.{ByteArrayOutputStream, InputStream, OutputStream}
++import scala.annotation.nowarn
++import scala.collection.mutable
++
++/** Every way of writing and reading a stream of RDF messages used in [[MessageFormatBench]].
++  *
++  * Formats other than Jelly have no notion of a message, so each message is a separate, complete
++  * document, with its own prefixes. Jelly's three variants are:
++  *
++  *   - `jelly12-packed` – Jelly-RDF 1.2, many messages per frame, frames of 1,024 statements. A
++  *     message can continue in the next frame.
++  *   - `jelly12-single` – Jelly-RDF 1.2, the frame is ended after every message.
++  *   - `jelly11` – Jelly-RDF 1.1, one frame per message. The end of the frame is the only way to end
++  *     a message there.
++  *
++  * Both 1.2 variants are streams of type MESSAGES with explicit message lengths, and their reader
++  * only looks at those, never at the ends of frames.
++  *
++  * Settings come from [[FairSettings]], the same as in the flat benchmarks. Objects that a library
++  * lets its user keep between messages (RDF4J's parser and writer settings, Jena's parser builder)
++  * are kept.
++  */
++// Jelly-RDF 1.1 is written with the deprecated ProtoEncoder. The copies of inlined anonymous classes
++// (E197) are the point, see readInto.
++@nowarn("cat=deprecation") @nowarn("id=E197")
++object MessageMethods:
++
++  /** Frame size of `jelly12-packed`, the default of Jelly-JVM's own writers. */
++  val packedFrameSize = 1024
++
++  /** Statements and messages read. */
++  final case class Count(statements: Long, messages: Long)
++
++  sealed trait Method:
++    def name: String
++    def library: String
++
++    /** Whether the writer collects the statements of a message before writing them, in an order of
++      * its own and without duplicates.
++      */
++    def buffers: Boolean
++    def supportsQuads: Boolean
++
++    /** Makes the library's statements, so that the benchmark does not measure that. */
++    def prepare(data: MessageData.Data): Unit
++
++    /** Writes the whole stream of messages. */
++    def write(data: MessageData.Data, out: OutputStream): Unit
++
++    /** What [[read]] reads: one array per message, or for Jelly, one array with all the frames of
++      * the stream, each with its length before it.
++      */
++    def encode(data: MessageData.Data): Array[Array[Byte]]
++
++    def read(encoded: Array[Array[Byte]], quads: Boolean, blackhole: Blackhole): Count
++
++    /** Reads all the messages. Not [[read]] with another sink, see
++      * [[eu.neverblink.jelly.jmh.rdf.RdfMethods.Method.readAll]].
++      */
++    def readAll(encoded: Array[Array[Byte]], quads: Boolean): IndexedSeq[IndexedSeq[AnyRef]]
++
++    /** The messages that [[write]] writes, in this library's terms. */
++    def original(data: MessageData.Data): IndexedSeq[IndexedSeq[AnyRef]]
++
++    /** Subject, predicate, object and graph, the last one null for triples and the default graph. */
++    def terms(statement: AnyRef): Array[AnyRef]
++
++  /** A format that writes each message as a document. The two methods are for the network tests,
++    * where messages are written and read one at a time.
++    */
++  sealed trait DocumentMethod extends Method:
++    def writeMessage(data: MessageData.Data, index: Int, out: OutputStream): Unit
++
++    /** A reader of single messages, which passes every statement to the sink. */
++    def messageReader(quads: Boolean, sink: AnyRef => Unit): InputStream => Unit
++
++  /** Collects messages for `readAll`. */
++  private final class Collector:
++    val messages = mutable.ArrayBuffer.empty[IndexedSeq[AnyRef]]
++    val current = mutable.ArrayBuffer.empty[AnyRef]
++    def end(): Unit =
++      messages += current.toIndexedSeq
++      current.clear()
++    def result(): IndexedSeq[IndexedSeq[AnyRef]] =
++      if current.nonEmpty then
++        throw IllegalStateException(s"${current.size} statements after the end of the last message")
++      messages.toIndexedSeq
++
++  private trait JenaLibrary extends Method:
++    override def library = "jena"
++    override def prepare(data: MessageData.Data): Unit =
++      val _ = if data.quads then data.jenaQuads else data.jenaTriples
++    override def original(data: MessageData.Data): IndexedSeq[IndexedSeq[AnyRef]] =
++      if data.quads then data.jenaQuads.toIndexedSeq.map(_.toIndexedSeq)
++      else data.jenaTriples.toIndexedSeq.map(_.toIndexedSeq)
++    override def terms(statement: AnyRef): Array[AnyRef] = statement match
++      case t: Triple => Array(t.getSubject, t.getPredicate, t.getObject, null)
++      case q: Quad =>
++        Array(
++          q.getSubject,
++          q.getPredicate,
++          q.getObject,
++          if Quad.isDefaultGraph(q.getGraph) then null else q.getGraph,
++        )
++
++  private trait Rdf4jLibrary extends Method:
++    override def library = "rdf4j"
++    override def prepare(data: MessageData.Data): Unit =
++      val _ = data.rdf4j
++    override def original(data: MessageData.Data): IndexedSeq[IndexedSeq[AnyRef]] =
++      data.rdf4j.toIndexedSeq.map(_.toIndexedSeq)
++    override def terms(statement: AnyRef): Array[AnyRef] =
++      val st = statement.asInstanceOf[Statement]
++      Array(st.getSubject, st.getPredicate, st.getObject, st.getContext)
++
++  // ------------------------------------------------------------ one document per message
++
++  private final class JenaDocuments(
++      val name: String,
++      triplesFormat: RDFFormat,
++      quadsFormat: RDFFormat | Null,
++  ) extends JenaLibrary,
++        DocumentMethod:
++    override def writeMessage(data: MessageData.Data, index: Int, out: OutputStream): Unit =
++      writeOne(data, index, out)
++
++    override def messageReader(quads: Boolean, sink: AnyRef => Unit): InputStream => Unit =
++      val builder = FairSettings.jenaParser(
++        org.apache.jena.riot.RDFParser.create().lang(format(quads).getLang),
++      )
++      val output = new StreamRDFBase:
++        override def triple(triple: Triple): Unit = sink(triple)
++        override def quad(quad: Quad): Unit = sink(quad)
++      in => builder.source(in).parse(output)
++
++    override val buffers: Boolean = !StreamRDFWriter.registered(triplesFormat)
++    override def supportsQuads: Boolean = quadsFormat != null
++
++    private def format(quads: Boolean): RDFFormat =
++      if !quads then triplesFormat
++      else if quadsFormat == null then
++        throw UnsupportedOperationException(s"'$name' cannot write quads")
++      else quadsFormat
++
++    override def write(data: MessageData.Data, out: OutputStream): Unit =
++      val n = if data.quads then data.jenaQuads.length else data.jenaTriples.length
++      var i = 0
++      while i < n do
++        writeOne(data, i, out)
++        i += 1
++
++    override def encode(data: MessageData.Data): Array[Array[Byte]] =
++      val n = if data.quads then data.jenaQuads.length else data.jenaTriples.length
++      Array.tabulate(n) { i =>
++        val out = ByteArrayOutputStream()
++        writeOne(data, i, out)
++        out.toByteArray
++      }
++
++    private def writeOne(data: MessageData.Data, i: Int, out: OutputStream): Unit =
++      if buffers then writeBuffered(data, i, out) else writeStream(data, i, out)
++
++    private def writeStream(data: MessageData.Data, i: Int, out: OutputStream): Unit =
++      val writer = StreamRDFWriter.getWriterStream(out, format(data.quads))
++      writer.start()
++      data.prefixes.foreach((p, ns) => writer.prefix(p, ns))
++      var j = 0
++      if data.quads then
++        val quads = data.jenaQuads(i)
++        while j < quads.length do
++          writer.quad(quads(j))
++          j += 1
++      else
++        val triples = data.jenaTriples(i)
++        while j < triples.length do
++          writer.triple(triples(j))
++          j += 1
++      writer.finish()
++
++    private def writeBuffered(data: MessageData.Data, i: Int, out: OutputStream): Unit =
++      val f = format(data.quads)
++      if data.quads then
++        val dataset = DatasetGraphFactory.create()
++        data.prefixes.foreach((p, ns) => dataset.prefixes().add(p, ns))
++        data.jenaQuads(i).foreach(dataset.add)
++        FairSettings.jenaWriter(RDFWriter.source(dataset).format(f)).output(out)
++      else
++        val graph = GraphFactory.createDefaultGraph()
++        data.prefixes.foreach((p, ns) => graph.getPrefixMapping.setNsPrefix(p, ns))
++        data.jenaTriples(i).foreach(graph.add)
++        FairSettings.jenaWriter(RDFWriter.source(graph).format(f)).output(out)
++
++    override def read(encoded: Array[Array[Byte]], quads: Boolean, blackhole: Blackhole): Count =
++      Count(readInto(encoded, quads)(blackhole.consume)(()), encoded.length)
++
++    override def readAll(
++        encoded: Array[Array[Byte]],
++        quads: Boolean,
++    ): IndexedSeq[IndexedSeq[AnyRef]] =
++      val c = Collector()
++      val _ = readInto(encoded, quads)(c.current += _)(c.end())
++      c.result()
++
++    // Inlined, so that read and readAll each have their own copy of the parser's sink
++    private inline def readInto(encoded: Array[Array[Byte]], quads: Boolean)(
++        inline sink: AnyRef => Unit,
++    )(inline endMessage: => Unit): Long =
++      var statements = 0L
++      val builder: RDFParserBuilder = FairSettings.jenaParser(
++        org.apache.jena.riot.RDFParser.create().lang(format(quads).getLang),
++      )
++      val output = new StreamRDFBase:
++        override def triple(triple: Triple): Unit =
++          sink(triple)
++          statements += 1
++        override def quad(quad: Quad): Unit =
++          sink(quad)
++          statements += 1
++      var i = 0
++      while i < encoded.length do
++        builder.source(UnsyncByteArrayInputStream(encoded(i))).parse(output)
++        endMessage
++        i += 1
++      statements
++
++  private final class Rdf4jDocuments(
++      val name: String,
++      triplesFormat: Rdf4jFormat,
++      quadsFormat: Rdf4jFormat | Null,
++      val buffers: Boolean,
++  ) extends Rdf4jLibrary,
++        DocumentMethod:
++    override def writeMessage(data: MessageData.Data, index: Int, out: OutputStream): Unit =
++      writeOne(data, index, out)
++
++    override def messageReader(quads: Boolean, sink: AnyRef => Unit): InputStream => Unit =
++      val parser = Rio.createParser(format(quads))
++      FairSettings.rdf4jParser(parser)
++      parser.setRDFHandler(new AbstractRDFHandler:
++        override def handleStatement(st: Statement): Unit = sink(st))
++      in => parser.parse(in)
++
++    override def supportsQuads: Boolean = quadsFormat != null
++    private def format(quads: Boolean): Rdf4jFormat =
++      if !quads then triplesFormat
++      else if quadsFormat == null then
++        throw UnsupportedOperationException(s"'$name' cannot write quads")
++      else quadsFormat
++
++    // Also turns off pretty printing, for which the flat benchmarks have a separate setting
++    private val writerConfig = FairSettings.rdf4jWriter(WriterConfig())
++
++    override def write(data: MessageData.Data, out: OutputStream): Unit =
++      var i = 0
++      while i < data.rdf4j.length do
++        writeOne(data, i, out)
++        i += 1
++
++    override def encode(data: MessageData.Data): Array[Array[Byte]] =
++      Array.tabulate(data.rdf4j.length) { i =>
++        val out = ByteArrayOutputStream()
++        writeOne(data, i, out)
++        out.toByteArray
++      }
++
++    private def writeOne(data: MessageData.Data, i: Int, out: OutputStream): Unit =
++      val writer = Rio.createWriter(format(data.quads), out)
++      writer.setWriterConfig(writerConfig)
++      writer.startRDF()
++      data.prefixes.foreach((p, ns) => writer.handleNamespace(p, ns))
++      val statements = data.rdf4j(i)
++      var j = 0
++      while j < statements.length do
++        writer.handleStatement(statements(j))
++        j += 1
++      writer.endRDF()
++
++    override def read(encoded: Array[Array[Byte]], quads: Boolean, blackhole: Blackhole): Count =
++      Count(readInto(encoded, quads)(blackhole.consume)(()), encoded.length)
++
++    override def readAll(
++        encoded: Array[Array[Byte]],
++        quads: Boolean,
++    ): IndexedSeq[IndexedSeq[AnyRef]] =
++      val c = Collector()
++      val _ = readInto(encoded, quads)(c.current += _)(c.end())
++      c.result()
++
++    private inline def readInto(encoded: Array[Array[Byte]], quads: Boolean)(
++        inline sink: AnyRef => Unit,
++    )(inline endMessage: => Unit): Long =
++      var statements = 0L
++      val parser = Rio.createParser(format(quads))
++      FairSettings.rdf4jParser(parser)
++      parser.setRDFHandler(new AbstractRDFHandler:
++        override def handleStatement(st: Statement): Unit =
++          sink(st)
++          statements += 1)
++      var i = 0
++      while i < encoded.length do
++        parser.parse(UnsyncByteArrayInputStream(encoded(i)))
++        endMessage
++        i += 1
++      statements
++
++  // ------------------------------------------------------------ Jelly
++
++  enum Variant(val label: String):
++    case Packed extends Variant("jelly12-packed")
++    case Single extends Variant("jelly12-single")
++    case V11 extends Variant("jelly11")
++
++    /** No messages, a flat stream in frames of 1,024 statements. Only to compare the low-level API
++      * used here with the RIOT and Rio plug-ins used in the flat benchmarks.
++      */
++    case Flat extends Variant("jelly12-flat")
++
++  def jellyOptions(preset: String, variant: Variant, quads: Boolean): RdfStreamOptions =
++    val options = (if preset == "small" then JellyOptions.SMALL_STRICT
++                   else JellyOptions.BIG_STRICT)
++      .clone()
++      .setPhysicalType(if quads then PhysicalStreamType.QUADS else PhysicalStreamType.TRIPLES)
++    variant match
++      case Variant.V11 =>
++        options
++          .setVersion(JellyConstants.PROTO_VERSION_1_1_X)
++          .setLogicalType(if quads then LogicalStreamType.DATASETS else LogicalStreamType.GRAPHS)
++      case Variant.Flat => options.setStreamType(RdfStreamType.FLAT)
++      case _ => options.setStreamType(RdfStreamType.MESSAGES)
++
++  /** Writes statements of one stream, through Jelly's low-level API. One per stream. */
++  sealed abstract class StreamEncoder[TNode]:
++    def triple(s: TNode, p: TNode, o: TNode): Unit
++    def quad(s: TNode, p: TNode, o: TNode, g: TNode): Unit
++    def endMessage(): Unit
++    def endStream(): Unit
++
++  private final class ColumnStreamEncoder[TNode](
++      factory: JellyConverterFactory[TNode, ?, ?, ?],
++      options: RdfStreamOptions,
++      variant: Variant,
++      onFrame: RdfStreamFrame => Unit,
++  ) extends StreamEncoder[TNode]:
++    private val single = variant == Variant.Single
++    private val flat = variant == Variant.Flat
++    private val encoder = factory.encoder(
++      RdfEncoder.Params.of(
++        options,
++        // As in EncoderFlow: only the encoder's own lookup limits can split a message
++        if single then RdfEncoder.MAX_FRAME_SIZE else packedFrameSize,
++        frame => onFrame(frame),
++      ),
++    )
++    override def triple(s: TNode, p: TNode, o: TNode): Unit = encoder.handleTriple(s, p, o)
++    override def quad(s: TNode, p: TNode, o: TNode, g: TNode): Unit =
++      encoder.handleQuad(s, p, o, g)
++    override def endMessage(): Unit =
++      if !flat then
++        encoder.handleMessageEnd()
++        if single then encoder.flush()
++    override def endStream(): Unit = encoder.flush()
++
++  private final class RowStreamEncoder[TNode](
++      factory: JellyConverterFactory[TNode, ?, ?, ?],
++      options: RdfStreamOptions,
++      onFrame: RdfStreamFrame => Unit,
++  ) extends StreamEncoder[TNode]:
++    // The same reused buffers as in Jelly-JVM's own 1.1 writers, large enough for the biggest messages
++    private val buffer = RowBuffer.newReusableForEncoder(2048)
++    private val allocator = EncoderAllocator.newArenaAllocator(8192)
++    private val frame = RdfStreamFrame.newInstance().setRows(buffer)
++    private val encoder =
++      factory.encoder(ProtoEncoder.Params.of(options, false, buffer, allocator))
++    override def triple(s: TNode, p: TNode, o: TNode): Unit = encoder.handleTriple(s, p, o)
++    override def quad(s: TNode, p: TNode, o: TNode, g: TNode): Unit =
++      encoder.handleQuad(s, p, o, g)
++    override def endMessage(): Unit =
++      frame.resetCachedSize()
++      onFrame(frame)
++      buffer.clear()
++      allocator.releaseAll()
++    override def endStream(): Unit = ()
++
++  def streamEncoder[TNode](
++      factory: JellyConverterFactory[TNode, ?, ?, ?],
++      options: RdfStreamOptions,
++      variant: Variant,
++      onFrame: RdfStreamFrame => Unit,
++  ): StreamEncoder[TNode] =
++    if variant == Variant.V11 then RowStreamEncoder(factory, options, onFrame)
++    else ColumnStreamEncoder(factory, options, variant, onFrame)
++
++  sealed trait JellyMethod extends Method:
++    def preset: String
++    def variant: Variant
++    override val name: String = s"$library-${variant.label}-$preset"
++    override def buffers: Boolean = false
++    override def supportsQuads: Boolean = true
++
++    protected def writeFrames(data: MessageData.Data, onFrame: RdfStreamFrame => Unit): Unit
++
++    override final def write(data: MessageData.Data, out: OutputStream): Unit =
++      val coded = ProtobufUtil.createCodedOutputStream(out)
++      val frames = DelimitedMessageWriter(coded)
++      if variant == Variant.Packed || variant == Variant.Flat then
++        writeFrames(data, frame => frames.write(frame))
++      else
++        // Each message goes out as soon as it is written
++        writeFrames(
++          data,
++          frame => {
++            frames.write(frame)
++            coded.flush()
++          },
++        )
++      coded.flush()
++      out.flush()
++
++    override final def encode(data: MessageData.Data): Array[Array[Byte]] =
++      val out = ByteArrayOutputStream()
++      write(data, out)
++      Array(out.toByteArray)
++
++    /** The frames one by one, without their lengths, as they are sent over Kafka or gRPC. */
++    final def encodeFrames(data: MessageData.Data): Array[Array[Byte]] =
++      val frames = mutable.ArrayBuffer.empty[Array[Byte]]
++      writeFrames(data, frame => frames += frame.toByteArray)
++      frames.toArray
++
++    /** Feeds the frames to a decoder, and calls `endFrame` after each. */
++    protected final inline def decode(
++        encoded: Array[Array[Byte]],
++        decoder: ProtoDecoder[?, ?],
++    )(inline endFrame: => Unit): Unit =
++      // Rows go to the decoder as soon as they are parsed, as in Jelly-JVM's own readers
++      val frame =
++        RdfStreamFrame.newInstance().setRows(RowBuffer.newSingle(row => decoder.ingestRow(row)))
++      val reuse: MessageFactory[RdfStreamFrame] = () => frame
++      var i = 0
++      while i < encoded.length do
++        IoUtils.readStream[RdfStreamFrame](
++          UnsyncByteArrayInputStream(encoded(i)),
++          reuse,
++          _ => {
++            decoder.endParsedFrame(frame)
++            endFrame
++          },
++        )
++        i += 1
++
++  private final class JenaJelly(val variant: Variant, val preset: String)
++      extends JenaLibrary,
++        JellyMethod:
++    private val factory = JenaConverterFactory.getInstance()
++
++    override protected def writeFrames(
++        data: MessageData.Data,
++        onFrame: RdfStreamFrame => Unit,
++    ): Unit =
++      val encoder =
++        streamEncoder(factory, jellyOptions(preset, variant, data.quads), variant, onFrame)
++      var i = 0
++      if data.quads then
++        val messages = data.jenaQuads
++        while i < messages.length do
++          val quads = messages(i)
++          var j = 0
++          while j < quads.length do
++            val q = quads(j)
++            encoder.quad(q.getSubject, q.getPredicate, q.getObject, q.getGraph)
++            j += 1
++          encoder.endMessage()
++          i += 1
++      else
++        val messages = data.jenaTriples
++        while i < messages.length do
++          val triples = messages(i)
++          var j = 0
++          while j < triples.length do
++            val t = triples(j)
++            encoder.triple(t.getSubject, t.getPredicate, t.getObject)
++            j += 1
++          encoder.endMessage()
++          i += 1
++      encoder.endStream()
++
++    override def read(encoded: Array[Array[Byte]], quads: Boolean, blackhole: Blackhole): Count =
++      var messages = 0L
++      val statements = readInto(encoded)(blackhole.consume)(messages += 1)
++      Count(statements, messages)
++
++    override def readAll(
++        encoded: Array[Array[Byte]],
++        quads: Boolean,
++    ): IndexedSeq[IndexedSeq[AnyRef]] =
++      val c = Collector()
++      val _ = readInto(encoded)(c.current += _)(c.end())
++      c.result()
++
++    private inline def readInto(encoded: Array[Array[Byte]])(
++        inline sink: AnyRef => Unit,
++    )(inline endMessage: => Unit): Long =
++      var statements = 0L
++      val converter = factory.decoderConverter()
++      val v11 = variant == Variant.V11
++      val handler = new AnyStatementHandler[Node]:
++        override def handleTriple(s: Node, p: Node, o: Node): Unit =
++          sink(converter.makeTriple(s, p, o))
++          statements += 1
++        override def handleQuad(s: Node, p: Node, o: Node, g: Node): Unit =
++          sink(converter.makeQuad(s, p, o, g))
++          statements += 1
++        override def handleMessageEnd(): Unit = endMessage
++      decode(
++        encoded,
++        factory.anyStatementDecoder(handler, JellyOptions.DEFAULT_SUPPORTED_OPTIONS),
++      )(if v11 then endMessage)
++      statements
++
++  private final class Rdf4jJelly(val variant: Variant, val preset: String)
++      extends Rdf4jLibrary,
++        JellyMethod:
++    private val factory = Rdf4jConverterFactory.getInstance()
++
++    override protected def writeFrames(
++        data: MessageData.Data,
++        onFrame: RdfStreamFrame => Unit,
++    ): Unit =
++      val encoder =
++        streamEncoder(factory, jellyOptions(preset, variant, data.quads), variant, onFrame)
++      val quads = data.quads
++      val messages = data.rdf4j
++      var i = 0
++      while i < messages.length do
++        val statements = messages(i)
++        var j = 0
++        while j < statements.length do
++          val st = statements(j)
++          if quads then
++            encoder.quad(st.getSubject, st.getPredicate, st.getObject, st.getContext)
++          else encoder.triple(st.getSubject, st.getPredicate, st.getObject)
++          j += 1
++        encoder.endMessage()
++        i += 1
++      encoder.endStream()
++
++    override def read(encoded: Array[Array[Byte]], quads: Boolean, blackhole: Blackhole): Count =
++      var messages = 0L
++      val statements = readInto(encoded)(blackhole.consume)(messages += 1)
++      Count(statements, messages)
++
++    override def readAll(
++        encoded: Array[Array[Byte]],
++        quads: Boolean,
++    ): IndexedSeq[IndexedSeq[AnyRef]] =
++      val c = Collector()
++      val _ = readInto(encoded)(c.current += _)(c.end())
++      c.result()
++
++    private inline def readInto(encoded: Array[Array[Byte]])(
++        inline sink: AnyRef => Unit,
++    )(inline endMessage: => Unit): Long =
++      var statements = 0L
++      val converter = factory.decoderConverter()
++      val v11 = variant == Variant.V11
++      val handler = new AnyStatementHandler[Value]:
++        override def handleTriple(s: Value, p: Value, o: Value): Unit =
++          sink(converter.makeTriple(s, p, o))
++          statements += 1
++        override def handleQuad(s: Value, p: Value, o: Value, g: Value): Unit =
++          sink(converter.makeQuad(s, p, o, g))
++          statements += 1
++        override def handleMessageEnd(): Unit = endMessage
++      decode(
++        encoded,
++        factory.anyStatementDecoder(handler, JellyOptions.DEFAULT_SUPPORTED_OPTIONS),
++      )(if v11 then endMessage)
++      statements
++
++  // ------------------------------------------------------------ all methods
++
++  FairSettings.initJena()
++  JellyLanguage.register()
++
++  private val presets = Seq("small", "big")
++  private val messageVariants = Seq(Variant.Packed, Variant.Single, Variant.V11)
++
++  /** The methods of Block A. */
++  val all: IndexedSeq[Method] = IndexedSeq(
++    JenaDocuments("jena-nt", RDFFormat.NTRIPLES, RDFFormat.NQUADS),
++    JenaDocuments("jena-ttl", RDFFormat.TURTLE_BLOCKS, RDFFormat.TRIG_BLOCKS),
++    JenaDocuments("jena-rdfxml", RDFFormat.RDFXML_PLAIN, null),
++    JenaDocuments("jena-jsonld", RDFFormat.JSONLD11_FLAT, RDFFormat.JSONLD11_FLAT),
++    JenaDocuments("jena-thrift", RDFFormat.RDF_THRIFT, RDFFormat.RDF_THRIFT),
++    JenaDocuments("jena-protobuf", RDFFormat.RDF_PROTO, RDFFormat.RDF_PROTO),
++  ) ++ messageVariants.flatMap(v => presets.map(JenaJelly(v, _))) ++ IndexedSeq(
++    Rdf4jDocuments("rdf4j-nt", Rdf4jFormat.NTRIPLES, Rdf4jFormat.NQUADS, buffers = false),
++    Rdf4jDocuments("rdf4j-ttl", Rdf4jFormat.TURTLE, Rdf4jFormat.TRIG, buffers = false),
++    Rdf4jDocuments("rdf4j-rdfxml", Rdf4jFormat.RDFXML, null, buffers = false),
++    Rdf4jDocuments("rdf4j-jsonld", Rdf4jFormat.JSONLD, Rdf4jFormat.JSONLD, buffers = true),
++    Rdf4jDocuments("rdf4j-binary", Rdf4jFormat.BINARY, Rdf4jFormat.BINARY, buffers = false),
++  ) ++ messageVariants.flatMap(v => presets.map(Rdf4jJelly(v, _)))
++
++  /** Flat streams through the low-level API, for Block C only. */
++  val flat: IndexedSeq[Method] =
++    presets.map(JenaJelly(Variant.Flat, _)).toIndexedSeq ++ presets.map(Rdf4jJelly(Variant.Flat, _))
++
++  private val byName = (all ++ flat).map(m => m.name -> m).toMap
++
++  def apply(name: String): Method = byName.getOrElse(
++    name,
++    throw IllegalArgumentException(
++      s"Unknown method '$name'. Available: ${(all ++ flat).map(_.name).mkString(", ")}",
++    ),
++  )
+diff --git a/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageRoundTripCheck.scala b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageRoundTripCheck.scala
+new file mode 100644
+index 00000000..4f8fb56f
+--- /dev/null
++++ b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageRoundTripCheck.scala
+@@ -0,0 +1,217 @@
++package eu.neverblink.jelly.jmh.messages
++
++import eu.neverblink.jelly.core.proto.v1.{RdfStreamFrame, RdfStreamOptions, RdfStreamType}
++import eu.neverblink.jelly.jmh.TermMatcher
++import eu.neverblink.jelly.jmh.TermMatcher.show
++import eu.neverblink.jelly.jmh.messages.MessageMethods.{JellyMethod, Method, Variant}
++import org.apache.jena.graph.Triple
++import org.apache.jena.sparql.core.Quad
++import org.eclipse.rdf4j.model.{BNode, Statement}
++
++import scala.collection.mutable
++import scala.jdk.CollectionConverters.*
++import scala.util.{Failure, Success, Try}
++
++/** Writes streams of messages with every method, reads them back, and compares the number of
++  * messages, and every statement of every message.
++  *
++  * Blank nodes may be renamed within a message. Writers that collect the statements of a message
++  * (see [[MessageMethods.Method.buffers]]) are checked for the same set of statements in each
++  * message.
++  *
++  * For Jelly, it also looks into the frames, to check that 1.2 streams are of type MESSAGES, that
++  * the message lengths are written, and that the variants cut the frames as they should.
++  *
++  * Besides the datasets as they are, it checks made-up streams that contain empty messages and
++  * messages longer than a frame. Those are only used here, never measured.
++  *
++  * {{{
++  * MessageRoundTripCheck [-m method,...] [dataset ...]
++  * }}}
++  */
++object MessageRoundTripCheck:
++
++  private def isBlank(term: AnyRef): Boolean = term match
++    case n: org.apache.jena.graph.Node => n.isBlank
++    case _: BNode => true
++    case _ => false
++
++  /** The distinct statements of a message, with blank nodes written as colors (three rounds of
++    * color refinement), as in [[eu.neverblink.jelly.jmh.rdf.RdfRoundTripCheck]].
++    */
++  private def statementSet(method: Method, statements: Seq[AnyRef]): Map[String, Int] =
++    val rows = statements.map(method.terms).distinctBy(_.toSeq)
++    var color = Map.empty[AnyRef, Int]
++    def text(term: AnyRef): String =
++      if term == null then "-"
++      else if isBlank(term) then "_:" + color.getOrElse(term, 0)
++      else term.toString
++    for _ <- 1 to 3 do
++      val signatures = mutable.HashMap.empty[AnyRef, mutable.ArrayBuffer[String]]
++      for row <- rows; p <- row.indices if row(p) != null && isBlank(row(p)) do
++        signatures.getOrElseUpdate(row(p), mutable.ArrayBuffer.empty) +=
++          row.indices.map(i => if i == p then "*" else text(row(i))).mkString(" ")
++      color = signatures.view.mapValues(_.sorted.mkString("\n").hashCode).toMap
++    rows.groupMapReduce(_.map(text).mkString(" "))(_ => 1)(_ + _)
++
++  /** What is wrong with one message, if anything. */
++  private[jelly] def compare(
++      method: Method,
++      expected: Seq[AnyRef],
++      actual: Seq[AnyRef],
++  ): Option[String] =
++    if method.buffers then
++      val (e, a) = (statementSet(method, expected), statementSet(method, actual))
++      if actual.size != e.values.sum then
++        Some(s"read ${actual.size} statements, wrote ${e.values.sum} distinct ones")
++      else if e != a then
++        Some(s"not the same set, e.g. ${show((e.keySet -- a.keySet).headOption.orNull)}")
++      else None
++    else if expected.size != actual.size then
++      Some(s"read ${actual.size} statements, wrote ${expected.size}")
++    else
++      val matcher = TermMatcher()
++      expected.indices.iterator.flatMap { i =>
++        val (e, a) = (method.terms(expected(i)), method.terms(actual(i)))
++        e.indices.find(p => !matcher.same(e(p), a(p)))
++          .map(p => s"statement $i, position $p: expected ${show(e(p))}, got ${show(a(p))}")
++      }.nextOption()
++
++  /** Checks how the frames of a Jelly stream are cut. Returns a description, or fails. */
++  private def checkFrames(method: JellyMethod, data: MessageData.Data): String =
++    val sizes = method.original(data).map(_.size)
++    val frames =
++      method.encodeFrames(data).map(b => RdfStreamFrame.parseFrom(b)).toIndexedSeq
++    val options = frames.flatMap(_.getRows.asScala.filter(_.hasOptions).map(_.getOptions))
++    def ensure(condition: Boolean, message: => String): Unit =
++      if !condition then throw IllegalStateException(message)
++    // The 1.1 encoder writes the options together with the first statement, if there is one
++    if method.variant == Variant.V11 && sizes.forall(_ == 0) then
++      ensure(options.isEmpty && frames.size == sizes.size, "unexpected frames")
++      return s"${frames.size} frames"
++    ensure(options.size == 1, s"${options.size} stream options")
++    val o: RdfStreamOptions = options.head
++    if method.variant == Variant.V11 then
++      ensure(o.getVersion <= 2, s"version ${o.getVersion}")
++      ensure(frames.forall(_.getColumns == null), "a 1.1 stream has column batches")
++      ensure(frames.size == sizes.size, s"${frames.size} frames for ${sizes.size} messages")
++      s"${frames.size} frames"
++    else
++      ensure(o.getVersion == 3, s"version ${o.getVersion}")
++      ensure(o.getStreamType == RdfStreamType.MESSAGES, s"stream type ${o.getStreamType}")
++      // Message sizes, put together from the message lengths alone
++      val lengths = mutable.ArrayBuffer.empty[Int]
++      var open = 0
++      var spanning = 0
++      for frame <- frames do
++        val columns = frame.getColumns
++        val ends = (0 until columns.getMessageLengths.size).map(columns.getMessageLengths.get)
++        for (length, i) <- ends.zipWithIndex do
++          if i == 0 && open > 0 then spanning += 1
++          lengths += open + length
++          open = 0
++        open += columns.getRowCount - ends.sum
++      ensure(open == 0, s"$open statements after the last message end")
++      ensure(lengths == sizes, "the message lengths are not the sizes of the messages")
++      val noEnd = frames.count(_.getColumns.getMessageLengths.isEmpty)
++      if method.variant == Variant.Single then
++        ensure(
++          frames.forall(_.getColumns.getMessageLengths.size <= 1),
++          "a frame ends more than one message",
++        )
++        ensure(frames.size - noEnd == sizes.size, "not one frame with a message end per message")
++      else
++        ensure(
++          frames.forall(_.getColumns.getRowCount <= MessageMethods.packedFrameSize),
++          "a frame is larger than the frame size",
++        )
++      s"${frames.size} frames, $noEnd without a message end, $spanning messages over several frames"
++
++  /** @return
++    *   whether the stream came back as it was written, and what to print
++    */
++  def check(data: MessageData.Data, method: Method): (Boolean, String) =
++    Try {
++      val original = method.original(data)
++      val read = method.readAll(method.encode(data), data.quads)
++      val note = method match
++        case jelly: JellyMethod => checkFrames(jelly, data)
++        case _ => ""
++      (original, read, note)
++    } match
++      case Failure(e) => (false, s"failed: $e")
++      case Success((original, read, note)) =>
++        if original.size != read.size then
++          (false, s"read ${read.size} messages, wrote ${original.size}")
++        else
++          val bad = original.indices.iterator
++            .flatMap(i => compare(method, original(i), read(i)).map(i -> _)).toSeq
++          if bad.isEmpty then
++            val dropped = original.map(_.size).sum - read.map(_.size).sum
++            (
++              true,
++              s"${original.size} messages" + (if note.isEmpty then "" else s"; $note") +
++                (if dropped > 0 then s"; the writer dropped $dropped duplicates" else ""),
++            )
++          else (false, s"${bad.size} messages differ. Message ${bad.head._1}: ${bad.head._2}")
++
++  /** The same statements cut into messages of the given sizes, for the made-up streams. */
++  private def regroup(data: MessageData.Data, label: String, sizes: Seq[Int]): MessageData.Data =
++    def cut[T](all: Array[Array[T]], slice: (Int, Int) => Array[T]): Seq[Array[T]] =
++      val ends = sizes.scanLeft(0)(_ + _)
++      require(ends.last <= all.map(_.length).sum, "not enough statements")
++      ends.zip(ends.tail).map((a, b) => slice(a, b))
++    def jena: Array[Array[Quad]] | Array[Array[Triple]] =
++      if data.quads then
++        val flat = data.jenaQuads.flatten
++        cut[Quad](data.jenaQuads, flat.slice(_, _)).toArray
++      else
++        val flat = data.jenaTriples.flatten
++        cut[Triple](data.jenaTriples, flat.slice(_, _)).toArray
++    def rdf4j =
++      val flat = data.rdf4j.flatten
++      cut[Statement](data.rdf4j, flat.slice(_, _)).toArray
++    MessageData.Data(s"${data.name}/$label", data.quads, data.prefixes, jena, rdf4j)
++
++  private val madeUp: Seq[(String, Seq[Int])] = Seq(
++    "empty-messages" -> Seq(0, 0, 5, 0, 1, 0, 0, 0, 30, 0),
++    "only-empty" -> Seq(0, 0, 0),
++    "long-messages" -> Seq(3, 5000, 1, 0, 2500, 7),
++    "frame-edges" -> Seq(1024, 1024, 1023, 1, 0, 1025, 2048, 0, 1),
++    "one-statement" -> Seq.fill(3000)(1),
++    "one-huge" -> Seq(20000),
++  )
++
++  def main(args: Array[String]): Unit =
++    var methods: Seq[Method] = MessageMethods.all
++    var minStatements = 100_000
++    val datasets = mutable.ArrayBuffer.empty[String]
++    var rest = args.toList
++    while rest.nonEmpty do
++      rest match
++        case "-m" :: value :: tail =>
++          methods = value.split(",").toSeq.map(MessageMethods(_))
++          rest = tail
++        case "-s" :: value :: tail =>
++          minStatements = value.toInt
++          rest = tail
++        case name :: tail =>
++          datasets += name
++          rest = tail
++        case Nil => ()
++    var failures = 0
++    def run(data: MessageData.Data): Unit =
++      for method <- methods do
++        if data.quads && !method.supportsQuads then
++          println(f"SKIP  ${data.name}%-42s ${method.name}%-28s triples only")
++        else
++          val (ok, text) = check(data, method)
++          if !ok then failures += 1
++          println(f"${if ok then "OK" else "DIFF"}%-5s ${data.name}%-42s ${method.name}%-28s $text")
++    for name <- datasets do
++      val data = MessageData.load(name, MessageData.Limit(minStatements))
++      run(data)
++      if name == "muziekweb" || name == "nanopubs" || name == "dbpedia-live" then
++        for (label, sizes) <- madeUp do run(regroup(data, label, sizes))
++    println(s"\n$failures failing combinations")
++    if failures > 0 then sys.exit(1)
+diff --git a/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageSizeReport.scala b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageSizeReport.scala
+new file mode 100644
+index 00000000..ac32202e
+--- /dev/null
++++ b/jmh/src/main/scala/eu/neverblink/jelly/jmh/messages/MessageSizeReport.scala
+@@ -0,0 +1,83 @@
++package eu.neverblink.jelly.jmh.messages
++
++import com.github.luben.zstd.Zstd
++import eu.neverblink.jelly.jmh.messages.MessageMethods.JellyMethod
++import org.apache.jena.riot.Lang
++
++import java.io.ByteArrayOutputStream
++import java.nio.charset.StandardCharsets.UTF_8
++import java.nio.file.{Files, Path}
++import java.util.zip.GZIPOutputStream
++
++/** Sizes of streams of messages in every format, as CSV: raw, gzip level 6 and zstd level 3, with
++  * the pieces compressed one by one and as one stream.
++  *
++  * A piece is one message, except in `jelly12-packed`, where messages share frames and a piece is
++  * one frame. The raw stream of Jelly has the length before each frame, while the other formats are
++  * just put one after another, although a real file would need something to tell them apart.
++  *
++  * Text formats also get a row `<method>-log`: the same messages as one RDF message log, see
++  * [[MessageLog]]. A log cannot be compressed message by message, as its messages depend on the
++  * prefixes at the start.
++  *
++  * {{{
++  * MessageSizeReport OUT.csv [dataset ...]
++  * }}}
++  */
++object MessageSizeReport:
++
++  private def gzip(bytes: Array[Byte]): Long =
++    val out = ByteArrayOutputStream()
++    val gzip = GZIPOutputStream(out)
++    gzip.write(bytes)
++    gzip.close()
++    out.size()
++
++  private def zstd(bytes: Array[Byte]): Long = Zstd.compress(bytes, 3).length
++
++  private def concat(pieces: Array[Array[Byte]]): Array[Byte] =
++    val out = ByteArrayOutputStream()
++    pieces.foreach(out.write(_))
++    out.toByteArray
++
++  def main(args: Array[String]): Unit =
++    val tests = MessageLog.selfTest()
++    if tests.exists(!_._1) then throw IllegalStateException(tests.filterNot(_._1).mkString("; "))
++    val lines = Seq.newBuilder[String]
++    lines += "dataset,method,messages,statements,pieces,stream_raw,stream_gzip,stream_zstd," +
++      "pieces_raw,pieces_gzip,pieces_zstd"
++    for name <- args.tail do
++      val data = MessageData.load(name, MessageData.Limit(100_000))
++      for method <- MessageMethods.all if !data.quads || method.supportsQuads do
++        val original = method.original(data)
++        val prefix = s"$name,${method.name}"
++        val counts = s"${original.size},${original.map(_.size).sum}"
++        def row(label: String, stream: Array[Byte], pieces: Option[Array[Array[Byte]]]): Unit =
++          val each = pieces.map(p =>
++            s"${p.map(_.length.toLong).sum},${p.map(gzip).sum},${p.map(zstd).sum}",
++          ).getOrElse(",,")
++          lines += s"$label,$counts,${pieces.fold("")(_.length.toString)},${stream.length}," +
++            s"${gzip(stream)},${zstd(stream)},$each"
++        method match
++          case jelly: JellyMethod =>
++            row(prefix, jelly.encode(data).head, Some(jelly.encodeFrames(data)))
++          case _ =>
++            val documents = method.encode(data)
++            row(prefix, concat(documents), Some(documents))
++            if method.name.endsWith("-nt") || method.name.endsWith("-ttl") then
++              val log = MessageLog.write(documents)
++              // The log must give back the same statements in the same messages
++              val lang = if method.name.endsWith("-nt") then Lang.NQUADS else Lang.TRIG
++              val jena = MessageMethods("jena-nt")
++              val (wrote, read) = (jena.original(data), MessageLog.read(String(log, UTF_8), lang))
++              val problems = wrote.zip(read).flatMap(MessageRoundTripCheck.compare(jena, _, _))
++              if wrote.size != read.size || problems.nonEmpty then
++                throw IllegalStateException(
++                  s"$prefix-log: ${read.size} of ${wrote.size} messages, ${problems.headOption}",
++                )
++              row(s"$prefix-log", log, None)
++        Console.err.println(s"$prefix done")
++    val out = Path.of(args.head)
++    val tmp = out.resolveSibling(s"${out.getFileName}.tmp")
++    Files.writeString(tmp, lines.result().mkString("", "\n", "\n"))
++    val _ = Files.move(tmp, out, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+diff --git a/network-bench/README.md b/network-bench/README.md
+new file mode 100644
+index 00000000..cbeec93b
+--- /dev/null
++++ b/network-bench/README.md
+@@ -0,0 +1,18 @@
++# Kafka and gRPC benchmarks of RDF message streams
++
++Two processes take part in every measurement, a sender and a receiver, started with the same
++`key=value` arguments (see `Config`):
++
++    Main receiver transport=kafka task=throughput dataset=muziekweb method=jena-jelly12-single-big ...
++    Main sender   ...
++
++- The receiver listens on port 9999. The sender connects to it, and they exchange text lines:
++  `READY` (the sender has loaded its data), `GO` (the receiver is ready), `P bytes messages` (progress),
++  `T first start` (latency runs: the first measured message and the time of the first burst), `B` and
++  `E` (the measurement begins and ends), and `S {...}` (what the sender counted).
++- Each RDF message is one Kafka record or one gRPC message. Jelly has one frame per message.
++- Jelly uses the gRPC service of `jelly-pekko-grpc`. The other formats use `ByteStreamService`.
++- The gRPC server is Pekko's. The client is plain grpc-java (`GrpcStreamClient`), because Pekko's client requests
++  one message at a time, which limits it to about 90,000 messages per second.
++- Every pass over the data starts a new Jelly stream.
++- Both processes run on one machine, so `System.nanoTime` is the same clock for both.
+diff --git a/network-bench/src/main/resources/application.conf b/network-bench/src/main/resources/application.conf
+new file mode 100644
+index 00000000..69394d76
+--- /dev/null
++++ b/network-bench/src/main/resources/application.conf
+@@ -0,0 +1,3 @@
++pekko.http.server.preview.enable-http2 = on
++pekko.http.server.http2.ping-interval = 10s
++pekko.loglevel = "WARNING"
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/ByteStreamService.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/ByteStreamService.scala
+new file mode 100644
+index 00000000..e0a97839
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/ByteStreamService.scala
+@@ -0,0 +1,63 @@
++package eu.neverblink.jelly.netbench
++
++import io.grpc.{KnownLength, MethodDescriptor}
++import org.apache.pekko.NotUsed
++import org.apache.pekko.actor.ClassicActorSystemProvider
++import org.apache.pekko.grpc.ProtobufSerializer
++import org.apache.pekko.grpc.internal.BaseMarshaller
++import org.apache.pekko.grpc.scaladsl.{GrpcExceptionHandler, GrpcMarshalling}
++import org.apache.pekko.http.scaladsl.model.{HttpRequest, HttpResponse, StatusCodes}
++import org.apache.pekko.stream.SystemMaterializer
++import org.apache.pekko.stream.scaladsl.Source
++import org.apache.pekko.util.ByteString
++
++import java.io.{ByteArrayInputStream, InputStream}
++import scala.concurrent.Future
++
++/** A minimal gRPC service that streams byte arrays from the server to the client, for the formats
++  * that have no gRPC service. Built on the same Pekko gRPC classes as Jelly's RdfStreamService, but
++  * a gRPC message is just the bytes, with nothing around them.
++  */
++object ByteStreamService:
++  private val name = "jelly.netbench.ByteStreamService"
++  private val path = s"/$name/Subscribe"
++
++  private object BytesSerializer extends ProtobufSerializer[Array[Byte]]:
++    override def serialize(t: Array[Byte]): ByteString = ByteString.fromArrayUnsafe(t)
++    override def deserialize(bytes: ByteString): Array[Byte] = bytes.toArrayUnsafe()
++    override def deserialize(data: InputStream): Array[Byte] = data.readAllBytes()
++
++  private object BytesMarshaller extends BaseMarshaller[Array[Byte]](BytesSerializer):
++    override def stream(value: Array[Byte]): InputStream =
++      new ByteArrayInputStream(value) with KnownLength
++
++  val descriptor: MethodDescriptor[Array[Byte], Array[Byte]] =
++    MethodDescriptor.newBuilder()
++      .setType(MethodDescriptor.MethodType.SERVER_STREAMING)
++      .setFullMethodName(MethodDescriptor.generateFullMethodName(name, "Subscribe"))
++      .setRequestMarshaller(BytesMarshaller)
++      .setResponseMarshaller(BytesMarshaller)
++      .build()
++
++  def handler(source: () => Source[Array[Byte], NotUsed])(using
++      system: ClassicActorSystemProvider,
++  ): HttpRequest => Future[HttpResponse] =
++    val mat = SystemMaterializer(system).materializer
++    import mat.executionContext
++    val errors = GrpcExceptionHandler.defaultMapper
++    request =>
++      if request.uri.path.toString != path then
++        Future.successful(HttpResponse(StatusCodes.NotFound))
++      else
++        GrpcMarshalling.negotiated(
++          request,
++          (reader, writer) =>
++            GrpcMarshalling.unmarshal(request.entity)(using BytesSerializer, mat, reader)
++              .map(_ =>
++                GrpcMarshalling.marshalStream(source(), errors)(using
++                  BytesSerializer,
++                  writer,
++                  system,
++                ),
++              ),
++        ).getOrElse(Future.successful(HttpResponse(StatusCodes.UnsupportedMediaType)))
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Codecs.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Codecs.scala
+new file mode 100644
+index 00000000..270c8a6a
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Codecs.scala
+@@ -0,0 +1,182 @@
++package eu.neverblink.jelly.netbench
++
++import com.google.protobuf.CodedInputStream
++import eu.neverblink.jelly.convert.jena.JenaConverterFactory
++import eu.neverblink.jelly.core.RdfHandler.AnyStatementHandler
++import eu.neverblink.jelly.core.memory.RowBuffer
++import eu.neverblink.jelly.core.proto.v1.{RdfStreamFrame, RdfStreamRow}
++import eu.neverblink.jelly.core.{JellyConverterFactory, JellyOptions, ProtoDecoder}
++import eu.neverblink.jelly.jmh.UnsyncByteArrayInputStream
++import eu.neverblink.jelly.jmh.messages.{MessageData, MessageMethods}
++import eu.neverblink.jelly.jmh.messages.MessageMethods.{DocumentMethod, JellyMethod, Variant}
++import eu.neverblink.jelly.pekko.stream.MessageFrames
++import eu.neverblink.protoc.java.runtime.{MessageFactory, ProtoMessage}
++import org.apache.jena.graph.Node
++
++import java.io.{ByteArrayOutputStream, InputStream, OutputStream}
++import java.util.zip.{GZIPInputStream, GZIPOutputStream}
++
++/** The messages of a dataset, repeated. Message `k` of the endless stream is message `k % size` of
++  * the data, and every pass over the data starts a new Jelly stream.
++  */
++final class Messages(val data: MessageData.Data):
++  val size: Int = if data.quads then data.jenaQuads.length else data.jenaTriples.length
++  def statements: Long =
++    if data.quads then data.jenaQuads.iterator.map(_.length.toLong).sum
++    else data.jenaTriples.iterator.map(_.length.toLong).sum
++
++  inline def foreach(index: Int)(inline statement: (Node, Node, Node, Node) => Unit): Unit =
++    var i = 0
++    if data.quads then
++      val quads = data.jenaQuads(index)
++      while i < quads.length do
++        val q = quads(i)
++        statement(q.getSubject, q.getPredicate, q.getObject, q.getGraph)
++        i += 1
++    else
++      val triples = data.jenaTriples(index)
++      while i < triples.length do
++        val t = triples(i)
++        statement(t.getSubject, t.getPredicate, t.getObject, null)
++        i += 1
++
++/** Writes messages as byte arrays, each a Kafka record or a message of the byte service over gRPC. */
++trait ByteEncoder:
++  def encode(k: Long, emit: Array[Byte] => Unit): Unit
++
++object ByteEncoder:
++  private def toBytes(gzip: Boolean)(write: OutputStream => Unit): Array[Byte] =
++    val bytes = ByteArrayOutputStream(1024)
++    if gzip then
++      val out = GZIPOutputStream(bytes)
++      write(out)
++      out.close()
++    else write(bytes)
++    bytes.toByteArray
++
++  def apply(method: MessageMethods.Method, messages: Messages, gzip: Boolean): ByteEncoder =
++    method match
++      case m: DocumentMethod =>
++        (k, emit) =>
++          emit(toBytes(gzip)(m.writeMessage(messages.data, (k % messages.size).toInt, _)))
++      case m: JellyMethod =>
++        new ByteEncoder:
++          private var target: Array[Byte] => Unit = _ => ()
++          private def newStream(): MessageMethods.StreamEncoder[Node] =
++            MessageMethods.streamEncoder(
++              JenaConverterFactory.getInstance(),
++              MessageMethods.jellyOptions(m.preset, m.variant, messages.data.quads),
++              m.variant,
++              frame =>
++                target(if gzip then toBytes(true)(frame.writeTo(_)) else frame.toByteArray),
++            )
++          private var encoder = newStream()
++          override def encode(k: Long, emit: Array[Byte] => Unit): Unit =
++            val index = (k % messages.size).toInt
++            if index == 0 && k > 0 then encoder = newStream()
++            target = emit
++            if messages.data.quads then messages.foreach(index)(encoder.quad(_, _, _, _))
++            else messages.foreach(index)((s, p, o, _) => encoder.triple(s, p, o))
++            encoder.endMessage()
++
++  /** Everything written ahead of time, for measuring the transport alone. */
++  def readyMade(records: Array[Array[Byte]]): ByteEncoder =
++    (k, emit) => emit(records((k % records.length).toInt))
++
++/** Writes messages as Jelly frames, for Jelly's own gRPC service. */
++final class FrameEncoder(method: JellyMethod, messages: Messages):
++  private given JenaConverterFactory = JenaConverterFactory.getInstance()
++  private def newStream() = MessageFrames[Node](
++    MessageMethods.jellyOptions(method.preset, method.variant, messages.data.quads),
++    messages.data.quads,
++  )
++  private var stream = newStream()
++  def encode(k: Long): Seq[RdfStreamFrame] =
++    val index = (k % messages.size).toInt
++    if index == 0 && k > 0 then stream = newStream()
++    stream.message(statement => messages.foreach(index)(statement(_, _, _, _)))
++
++/** Where decoded data goes. */
++trait Sink:
++  def statement(statement: AnyRef): Unit
++  def messageEnd(): Unit
++
++object Decoders:
++  /** Reads documents or Jelly frames from byte arrays. */
++  def bytes(
++      method: MessageMethods.Method,
++      quads: Boolean,
++      gzip: Boolean,
++      sink: Sink,
++  ): Array[Byte] => Unit =
++    // Closed after each message. A gzip stream has memory outside the heap, which is otherwise freed
++    // only by the garbage collector, and that slows down the reader when there are many messages.
++    def withInput(bytes: Array[Byte])(read: InputStream => Unit): Unit =
++      val in = UnsyncByteArrayInputStream(bytes)
++      if gzip then
++        val unzipped = GZIPInputStream(in)
++        try read(unzipped)
++        finally unzipped.close()
++      else read(in)
++    method match
++      case m: DocumentMethod =>
++        val read = m.messageReader(quads, sink.statement(_))
++        bytes => {
++          withInput(bytes)(read)
++          sink.messageEnd()
++        }
++      case m: JellyMethod =>
++        val jelly = JellyStreams(m.variant, sink)
++        // Rows are passed to the decoder as they are parsed, as in Jelly-JVM's own readers
++        val frame =
++          RdfStreamFrame.newInstance().setRows(RowBuffer.newSingle(row => jelly.row(row)))
++        val reuse: MessageFactory[RdfStreamFrame] = () => frame
++        bytes => {
++          if gzip then
++            withInput(bytes) { in =>
++              val _ = ProtoMessage.parseFrom(in, reuse)
++            }
++          else
++            ProtoMessage.mergeFrom(
++              frame,
++              CodedInputStream.newInstance(bytes),
++              ProtoMessage.DEFAULT_MAX_RECURSION_DEPTH,
++            )
++          jelly.endParsedFrame(frame)
++        }
++
++  def frames(method: JellyMethod, sink: Sink): RdfStreamFrame => Unit =
++    val jelly = JellyStreams(method.variant, sink)
++    frame => jelly.frame(frame)
++
++  /** Decodes one Jelly stream after another. A new stream starts with its options. */
++  private final class JellyStreams(variant: Variant, sink: Sink):
++    private val factory = JenaConverterFactory.getInstance()
++    private val converter = factory.decoderConverter()
++    private val v11 = variant == Variant.V11
++    private val handler = new AnyStatementHandler[Node]:
++      override def handleTriple(s: Node, p: Node, o: Node): Unit =
++        sink.statement(converter.makeTriple(s, p, o))
++      override def handleQuad(s: Node, p: Node, o: Node, g: Node): Unit =
++        sink.statement(converter.makeQuad(s, p, o, g))
++      // In 1.2 streams, only this ends a message, not the end of a frame
++      override def handleMessageEnd(): Unit = sink.messageEnd()
++    private def newDecoder(): ProtoDecoder[Node, ?] =
++      factory.anyStatementDecoder(handler, JellyOptions.DEFAULT_SUPPORTED_OPTIONS)
++    private var decoder: ProtoDecoder[Node, ?] = newDecoder()
++
++    def row(row: RdfStreamRow): Unit =
++      if row.hasOptions then decoder = newDecoder()
++      decoder.ingestRow(row)
++
++    def endParsedFrame(frame: RdfStreamFrame.Mutable): Unit =
++      // The buffer passes on its last row only now, and that row may start a new stream
++      frame.getRows.clear()
++      decoder.endParsedFrame(frame)
++      if v11 then sink.messageEnd()
++
++    def frame(frame: RdfStreamFrame): Unit =
++      val rows = frame.getRows.iterator
++      if rows.hasNext && rows.next().hasOptions then decoder = newDecoder()
++      decoder.ingestFrame(frame)
++      if v11 then sink.messageEnd()
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Config.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Config.scala
+new file mode 100644
+index 00000000..87860214
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Config.scala
+@@ -0,0 +1,91 @@
++package eu.neverblink.jelly.netbench
++
++import eu.neverblink.jelly.jmh.messages.{MessageData, MessageMethods}
++
++import java.lang.management.ManagementFactory
++import java.nio.file.{Files, Path}
++
++enum Transport:
++  case Kafka, Grpc
++
++enum Task:
++  /** As many messages as possible, for a fixed time. */
++  case Throughput
++
++  /** Bursts of messages at fixed times. */
++  case Latency
++
++  /** Like Throughput, but with ready-made bytes that are not parsed. */
++  case Limit
++
++  /** Two passes over the data, comparing everything that arrives with what was sent. */
++  case Check
++
++/** One measurement. Both processes get the same arguments, as `key=value`. */
++final class Config(args: Map[String, String]):
++  private def get(key: String): String =
++    args.getOrElse(key, throw IllegalArgumentException(s"missing argument $key"))
++  private def int(key: String, default: Int): Int = args.get(key).fold(default)(_.toInt)
++
++  val transport: Transport = Transport.values.find(_.toString.equalsIgnoreCase(get("transport"))).get
++  val task: Task = Task.values.find(_.toString.equalsIgnoreCase(get("task"))).get
++  val dataset: String = get("dataset")
++  val methodName: String = get("method")
++  lazy val method: MessageMethods.Method = MessageMethods(methodName)
++  val gzip: Boolean = args.get("gzip").contains("true")
++  val burst: Int = int("burst", 1)
++  val ticks: Int = int("ticks", 1000)
++  val intervalNanos: Long = int("intervalMs", 30) * 1_000_000L
++  val warmupNanos: Long = int("warmup", 10) * 1_000_000_000L
++  val measureNanos: Long = int("measure", 20) * 1_000_000_000L
++  val receiver: String = args.getOrElse("receiver", "localhost")
++  val sender: String = args.getOrElse("sender", "localhost")
++  val broker: String = args.getOrElse("broker", "localhost:9092")
++  val topic: String = args.getOrElse("topic", "bench")
++
++  val out: Path = Path.of(args.getOrElse("out", "result.json"))
++  val controlPort: Int = 9999
++  val grpcPort: Int = 8080
++
++  /** Jelly goes over its own gRPC service, except when only the transport is measured. */
++  def jellyService: Boolean =
++    transport == Transport.Grpc && methodName.contains("jelly") && task != Task.Limit
++
++  def limit: MessageData.Limit =
++    if task == Task.Check then MessageData.Limit(50_000, 5000)
++    else MessageData.Limit(1_000_000, 100_000)
++
++object Config:
++  /** The sender waits when the receiver is this many bytes behind. */
++  val maxBehind: Long = 64L << 20
++
++  def parse(args: Array[String]): Config = Config(args.map { a =>
++    val i = a.indexOf('=')
++    require(i > 0, s"not key=value: $a")
++    a.take(i) -> a.drop(i + 1)
++  }.toMap)
++
++object ProcessStats:
++  private val os = ManagementFactory.getPlatformMXBean(classOf[com.sun.management.OperatingSystemMXBean])
++  private val gc = ManagementFactory.getGarbageCollectorMXBeans
++  def cpuNanos: Long = os.getProcessCpuTime
++  def gcMillis: Long =
++    var sum = 0L
++    gc.forEach(b => sum += b.getCollectionTime)
++    sum
++
++  /** Bytes sent by the container's network interface, -1 if there is none. */
++  def txBytes: Long =
++    val file = Path.of("/sys/class/net/eth0/statistics/tx_bytes")
++    if Files.isReadable(file) then Files.readString(file).trim.toLong else -1
++
++object Json:
++  def obj(fields: (String, Any)*): String =
++    fields.map((k, v) => s"\"$k\": ${value(v)}").mkString("{", ", ", "}")
++  final case class Raw(json: String)
++  private def value(v: Any): String = v match
++    case Raw(json) => json
++    case s: String => "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
++    case d: Double => if d.isNaN || d.isInfinite then "null" else d.toString
++    case s: Iterable[?] => s.map(value).mkString("[", ", ", "]")
++    case other => other.toString
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Control.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Control.scala
+new file mode 100644
+index 00000000..a676a35c
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Control.scala
+@@ -0,0 +1,48 @@
++package eu.neverblink.jelly.netbench
++
++import java.io.{BufferedReader, InputStreamReader}
++import java.net.{InetSocketAddress, ServerSocket, Socket}
++import java.nio.charset.StandardCharsets.UTF_8
++
++/** A text line connection between the receiver (which listens) and the sender. */
++final class Control(socket: Socket):
++  socket.setTcpNoDelay(true)
++  private val in = BufferedReader(InputStreamReader(socket.getInputStream, UTF_8))
++  private val out = socket.getOutputStream
++
++  def send(line: String): Unit = synchronized {
++    out.write((line + "\n").getBytes(UTF_8))
++    out.flush()
++  }
++
++  /** The next line, split on the first space. */
++  def receive(): (String, String) =
++    val line = in.readLine()
++    if line == null then throw IllegalStateException("the other side closed the control connection")
++    val space = line.indexOf(' ')
++    if space < 0 then (line, "") else (line.take(space), line.drop(space + 1))
++
++  def expect(command: String): String = receive() match
++    case (`command`, rest) => rest
++    case (other, rest) => throw IllegalStateException(s"expected $command, got $other $rest")
++
++object Control:
++  def listen(port: Int): Control =
++    val server = ServerSocket(port)
++    server.setSoTimeout(60_000)
++    try Control(server.accept())
++    finally server.close()
++
++  def connect(host: String, port: Int): Control =
++    val deadline = System.nanoTime() + 60_000_000_000L
++    def attempt(): Socket =
++      val socket = Socket()
++      try
++        socket.connect(InetSocketAddress(host, port), 2000)
++        socket
++      catch
++        case _: java.io.IOException if System.nanoTime() < deadline =>
++          socket.close()
++          Thread.sleep(50)
++          attempt()
++    Control(attempt())
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/GrpcStreamClient.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/GrpcStreamClient.scala
+new file mode 100644
+index 00000000..218cfc7a
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/GrpcStreamClient.scala
+@@ -0,0 +1,76 @@
++package eu.neverblink.jelly.netbench
++
++import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder
++import io.grpc.{CallOptions, ClientCall, Metadata, MethodDescriptor, Status}
++
++import java.io.{FilterInputStream, InputStream}
++
++/** Receives a server stream with plain grpc-java.
++  *
++  * The client of Pekko gRPC 1.2.0 requests one message at a time. With small messages this limited
++  * every format to about 90,000 messages per second, whatever the format. This client requests
++  * [[ahead]] messages at the start, and more each time it has read half of that number.
++  */
++object GrpcStreamClient:
++  val ahead: Int = 256
++  private val refill = ahead / 2
++
++  /** @param read
++    *   called with one message at a time, in order
++    * @param closed
++    *   called when the stream ends or fails, also if `read` throws
++    */
++  def subscribe[I, O](
++      host: String,
++      port: Int,
++      method: MethodDescriptor[I, O],
++      request: I,
++      read: O => Unit,
++      closed: Status => Unit,
++  ): Unit =
++    val channel = NettyChannelBuilder.forAddress(host, port)
++      .usePlaintext()
++      .maxInboundMessageSize(64 << 20)
++      .build()
++    val call = channel.newCall(method, CallOptions.DEFAULT)
++    call.start(
++      new ClientCall.Listener[O]:
++        private var sinceRefill = 0
++        override def onMessage(message: O): Unit =
++          read(message)
++          sinceRefill += 1
++          if sinceRefill == refill then
++            sinceRefill = 0
++            call.request(refill)
++        override def onClose(status: Status, trailers: Metadata): Unit = closed(status)
++      ,
++      Metadata(),
++    )
++    call.request(ahead)
++    call.sendMessage(request)
++    call.halfClose()
++
++/** Parses messages with another marshaller and counts the bytes it reads. Asking a parsed Jelly frame
++  * for its size would make the receiver compute the size again and encode the strings, which is work
++  * that the other formats do not have. grpc-java parses each message on the thread that then calls
++  * `onMessage`, just before it.
++  */
++final class CountingMarshaller[T](parser: MethodDescriptor.Marshaller[T])
++    extends MethodDescriptor.Marshaller[T]:
++  private var count = 0
++  def lastSize: Int = count
++  override def stream(value: T): InputStream = parser.stream(value)
++  override def parse(stream: InputStream): T =
++    count = 0
++    parser.parse(
++      new FilterInputStream(stream):
++        override def read(): Int =
++          val b = in.read()
++          if b >= 0 then count += 1
++          b
++        override def read(bytes: Array[Byte], offset: Int, length: Int): Int =
++          val n = in.read(bytes, offset, length)
++          if n > 0 then count += n
++          n
++      ,
++    )
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Main.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Main.scala
+new file mode 100644
+index 00000000..f687ad00
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Main.scala
+@@ -0,0 +1,19 @@
++package eu.neverblink.jelly.netbench
++
++/** `Main sender|receiver key=value ...`, see [[Config]]. */
++object Main:
++  def main(args: Array[String]): Unit =
++    val config = Config.parse(args.tail)
++    val status =
++      try
++        args.head match
++          case "sender" => Sender(config).run()
++          case "receiver" => Receiver(config).run()
++        0
++      catch
++        case e: Throwable =>
++          e.printStackTrace()
++          1
++    // Do not wait for the threads of Pekko and Netty
++    System.out.flush()
++    Runtime.getRuntime.halt(status)
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Receiver.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Receiver.scala
+new file mode 100644
+index 00000000..7e6f6e69
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Receiver.scala
+@@ -0,0 +1,339 @@
++package eu.neverblink.jelly.netbench
++
++import eu.neverblink.jelly.core.proto.v1.RdfStreamSubscribe
++import eu.neverblink.jelly.grpc.RdfStreamService
++import eu.neverblink.jelly.jmh.messages.MessageMethods.JellyMethod
++import eu.neverblink.jelly.jmh.messages.{MessageData, MessageRoundTripCheck}
++import io.grpc.Status
++import org.apache.kafka.clients.admin.{Admin, AdminClientConfig, NewTopic}
++import org.apache.kafka.clients.consumer.{ConsumerConfig, KafkaConsumer}
++import org.apache.kafka.common.TopicPartition
++import org.apache.kafka.common.serialization.ByteArrayDeserializer
++
++import java.nio.file.{Files, StandardCopyOption}
++import java.time.Duration as JDuration
++import java.util.Properties
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
++import java.util.concurrent.locks.LockSupport
++import scala.collection.mutable
++import scala.jdk.CollectionConverters.*
++
++/** The process that receives and reads the messages, and measures. */
++final class Receiver(config: Config):
++  private val quads = MessageData.load(config.dataset, MessageData.Limit(1)).quads
++  private val control = Control.listen(config.controlPort)
++
++  // Written by the reading thread only
++  private var statementCount = 0L
++  private var messageCount = 0L
++  private var recordCount = 0L
++  private var byteCount = 0L
++  // What the reading thread has published, after each record
++  private val statements = AtomicLong()
++  private val messages = AtomicLong()
++  private val records = AtomicLong()
++  private val bytes = AtomicLong()
++
++  @volatile private var done = false
++  private val failure = AtomicReference[Throwable]()
++
++  // Keeps statements reachable for a while, so that the JIT cannot skip making them
++  private val recent = new Array[AnyRef](1024)
++  // Arrival time of every message, in latency runs
++  private val arrivals = if config.task == Task.Latency then new Array[Long](1 << 23) else null
++  private val collected = mutable.ArrayBuffer.empty[IndexedSeq[AnyRef]]
++  private val current = mutable.ArrayBuffer.empty[AnyRef]
++
++  private val sink: Sink =
++    if config.task == Task.Check then
++      new Sink:
++        override def statement(s: AnyRef): Unit =
++          statementCount += 1
++          current += s
++        override def messageEnd(): Unit =
++          messageCount += 1
++          collected += current.toIndexedSeq
++          current.clear()
++    else if config.task == Task.Latency then
++      new Sink:
++        override def statement(s: AnyRef): Unit =
++          recent((statementCount & 1023).toInt) = s
++          statementCount += 1
++        override def messageEnd(): Unit =
++          arrivals(messageCount.toInt) = System.nanoTime()
++          messageCount += 1
++    else
++      new Sink:
++        override def statement(s: AnyRef): Unit =
++          recent((statementCount & 1023).toInt) = s
++          statementCount += 1
++        override def messageEnd(): Unit = messageCount += 1
++
++  private def publish(size: Int): Unit =
++    recordCount += 1
++    byteCount += size
++    records.lazySet(recordCount)
++    bytes.lazySet(byteCount)
++    statements.lazySet(statementCount)
++    messages.lazySet(messageCount)
++
++  private def byteReader(gzip: Boolean): Array[Byte] => Unit =
++    if config.task == Task.Limit then
++      record => {
++        recent(0) = record
++        publish(record.length)
++      }
++    else
++      val decode = Decoders.bytes(config.method, quads, gzip, sink)
++      record => {
++        decode(record)
++        publish(record.length)
++      }
++
++  // ------------------------------------------------------------ measuring
++
++  private final case class Snapshot(
++      time: Long,
++      statements: Long,
++      messages: Long,
++      records: Long,
++      bytes: Long,
++      cpu: Long,
++      gc: Long,
++  )
++  private def snapshot() = Snapshot(
++    System.nanoTime(),
++    statements.get,
++    messages.get,
++    records.get,
++    bytes.get,
++    ProcessStats.cpuNanos,
++    ProcessStats.gcMillis,
++  )
++
++  private def progress(): Unit = control.send(s"P ${bytes.get} ${messages.get}")
++
++  private def checkFailure(): Unit = if failure.get != null then throw failure.get
++
++  /** Waits until a time, telling the sender how far the receiver is. */
++  private def waitUntil(time: Long): Unit =
++    while System.nanoTime() < time do
++      checkFailure()
++      progress()
++      LockSupport.parkNanos(math.max(1, math.min(2_000_000L, time - System.nanoTime())))
++
++  private def measureThroughput(): Seq[(String, Any)] =
++    val limit = System.nanoTime() + 60_000_000_000L
++    while records.get == 0 do
++      checkFailure()
++      if System.nanoTime() > limit then throw IllegalStateException("nothing arrived")
++      Thread.sleep(1)
++    waitUntil(System.nanoTime() + config.warmupNanos)
++    val begin = snapshot()
++    control.send("B")
++    // One sample per second, to see whether the speed was steady
++    val samples = mutable.ArrayBuffer(begin)
++    val step = 1_000_000_000L
++    for i <- 1 to (config.measureNanos / step).toInt do
++      waitUntil(begin.time + i * step)
++      samples += snapshot()
++    val end = samples.last
++    control.send("E")
++    done = true
++    val seconds = (end.time - begin.time) / 1e9
++    def rate(of: Snapshot => Long): Double = (of(end) - of(begin)) / seconds
++    Seq(
++      "seconds" -> seconds,
++      "statements_per_s" -> rate(_.statements),
++      "messages_per_s" -> rate(_.messages),
++      "records_per_s" -> rate(_.records),
++      "bytes_per_s" -> rate(_.bytes),
++      "receiver_cpu_cores" -> rate(_.cpu) / 1e9,
++      "receiver_gc_ms" -> (end.gc - begin.gc),
++      "records_per_s_samples" -> samples.zip(samples.tail).map((a, b) =>
++        ((b.records - a.records) * 1e9 / (b.time - a.time)).round,
++      ),
++    )
++
++  private def measureLatency(): Seq[(String, Any)] =
++    // The sender says when the warm-up is over
++    val schedule = AtomicReference[String]()
++    val listener = Thread.ofPlatform().daemon().start(() =>
++      try schedule.set(control.expect("T"))
++      catch case e: Throwable => failure.compareAndSet(null, e): Unit,
++    )
++    var reported = 0L
++    while schedule.get == null do
++      checkFailure()
++      val now = messages.get
++      if now != reported then
++        progress()
++        reported = now
++      else Thread.onSpinWait()
++    listener.join()
++    val Array(first, start) = schedule.get.split(' ').map(_.toLong): @unchecked
++    val total = config.ticks * config.burst
++    val before = snapshot()
++    val limit = start + config.ticks * config.intervalNanos + 30_000_000_000L
++    while messages.get < first + total do
++      checkFailure()
++      if System.nanoTime() > limit then
++        throw IllegalStateException(s"only ${messages.get - first} of $total messages arrived")
++      Thread.sleep(5)
++    val after = snapshot()
++    control.send("B")
++    control.send("E")
++    done = true
++    val latencies = Array.tabulate(total)(i =>
++      arrivals((first + i).toInt) - (start + (i / config.burst) * config.intervalNanos),
++    )
++    val sorted = latencies.sorted
++    // Nearest rank
++    def percentile(p: Double): Double =
++      sorted(math.max(0, math.ceil(p / 100 * total).toInt - 1)) / 1000.0
++    Seq(
++      "messages" -> total,
++      "warmup_messages" -> first,
++      "p50_us" -> percentile(50),
++      "p95_us" -> percentile(95),
++      "p99_us" -> percentile(99),
++      "mean_us" -> latencies.map(_.toDouble).sum / total / 1000,
++      "min_us" -> sorted.head / 1000.0,
++      "max_us" -> sorted.last / 1000.0,
++      "percentiles_us" -> (1 to 99).map(p => percentile(p)),
++      "receiver_gc_ms" -> (after.gc - before.gc),
++    )
++
++  private def check(): Seq[(String, Any)] =
++    val data = MessageData.load(config.dataset, config.limit)
++    val original = config.method.original(data)
++    val expected = original ++ original
++    val limit = System.nanoTime() + 60_000_000_000L
++    while messages.get < expected.size && System.nanoTime() < limit do
++      checkFailure()
++      progress()
++      Thread.sleep(5)
++    control.send("E")
++    done = true
++    val problems = expected.indices.take(collected.size)
++      .flatMap(i => MessageRoundTripCheck.compare(config.method, expected(i), collected(i)))
++    if collected.size != expected.size || problems.nonEmpty then
++      throw IllegalStateException(
++        s"${collected.size} of ${expected.size} messages, ${problems.size} differ: " +
++          problems.headOption.getOrElse(""),
++      )
++    Seq("ok" -> true, "messages" -> expected.size, "records" -> records.get)
++
++  // ------------------------------------------------------------ transports
++
++  private def runKafka(): Seq[(String, Any)] =
++    val properties = Properties()
++    def set(key: String, value: Any): Unit = properties.put(key, value.toString)
++    set(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, config.broker)
++    set(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false)
++    set(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest")
++    set(ConsumerConfig.MAX_PARTITION_FETCH_BYTES_CONFIG, 8 << 20)
++    set(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 5000)
++    set(ConsumerConfig.RECEIVE_BUFFER_CONFIG, -1)
++    set(ConsumerConfig.SEND_BUFFER_CONFIG, -1)
++    val admin = Admin.create(
++      java.util.Map.of[String, Object](AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, config.broker),
++    )
++    try
++      val topic = NewTopic(config.topic, 1, 1.toShort).configs(
++        java.util.Map.of(
++          // The broker keeps its data in memory, so old data has to go quickly
++          "segment.bytes",
++          (128 << 20).toString,
++          "retention.bytes",
++          (1 << 30).toString,
++          "file.delete.delay.ms",
++          "1000",
++          "max.message.bytes",
++          (32 << 20).toString,
++        ),
++      )
++      admin.createTopics(java.util.List.of(topic)).all().get(30, TimeUnit.SECONDS)
++      val consumer = KafkaConsumer(properties, ByteArrayDeserializer(), ByteArrayDeserializer())
++      val partition = TopicPartition(config.topic, 0)
++      consumer.assign(java.util.List.of(partition))
++      consumer.seek(partition, 0)
++      val read = byteReader(config.gzip)
++      val reader = Thread.ofPlatform().name("reader").start(() =>
++        try
++          while !done do
++            val batch = consumer.poll(JDuration.ofMillis(100)).iterator
++            while !done && batch.hasNext do read(batch.next().value)
++        catch case e: Throwable => failure.compareAndSet(null, e): Unit
++        finally consumer.close(),
++      )
++      try
++        control.expect("READY")
++        control.send("GO")
++        measure()
++      finally
++        done = true
++        reader.join(20_000)
++        admin.deleteTopics(java.util.List.of(config.topic)).all().get(30, TimeUnit.SECONDS)
++    finally admin.close()
++
++  private def runGrpc(): Seq[(String, Any)] =
++    control.expect("READY")
++    def closed(status: Status): Unit =
++      if !done then
++        failure.compareAndSet(
++          null,
++          IllegalStateException(s"the stream ended too early: $status", status.getCause),
++        ): Unit
++    if config.jellyService then
++      val read = Decoders.frames(config.method.asInstanceOf[JellyMethod], sink)
++      val service = RdfStreamService.MethodDescriptors.subscribeRdfDescriptor
++      val counting = CountingMarshaller(service.getResponseMarshaller)
++      GrpcStreamClient.subscribe(
++        config.sender,
++        config.grpcPort,
++        service.toBuilder(service.getRequestMarshaller, counting).build(),
++        RdfStreamSubscribe.newInstance(),
++        frame => {
++          read(frame)
++          publish(counting.lastSize)
++        },
++        closed,
++      )
++    else
++      // Each gRPC message has been decompressed by gRPC
++      GrpcStreamClient.subscribe(
++        config.sender,
++        config.grpcPort,
++        ByteStreamService.descriptor,
++        Array.emptyByteArray,
++        byteReader(gzip = false),
++        closed,
++      )
++    control.send("GO")
++    measure()
++
++  private def measure(): Seq[(String, Any)] = config.task match
++    case Task.Throughput | Task.Limit => measureThroughput()
++    case Task.Latency => measureLatency()
++    case Task.Check => check()
++
++  def run(): Unit =
++    val results = config.transport match
++      case Transport.Kafka => runKafka()
++      case Transport.Grpc => runGrpc()
++    val sender = control.expect("S")
++    val json = Json.obj(
++      "transport" -> config.transport.toString.toLowerCase,
++      "task" -> config.task.toString.toLowerCase,
++      "dataset" -> config.dataset,
++      "method" -> config.methodName,
++      "gzip" -> config.gzip,
++      "burst" -> config.burst,
++      "result" -> Json.Raw(Json.obj(results*)),
++      "sender" -> Json.Raw(sender),
++    )
++    val tmp = config.out.resolveSibling(s"${config.out.getFileName}.tmp")
++    Files.writeString(tmp, json + "\n")
++    Files.move(tmp, config.out, StandardCopyOption.ATOMIC_MOVE): Unit
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Sender.scala b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Sender.scala
+new file mode 100644
+index 00000000..5f665b39
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/netbench/Sender.scala
+@@ -0,0 +1,263 @@
++package eu.neverblink.jelly.netbench
++
++import eu.neverblink.jelly.convert.jena.JenaConverterFactory
++import eu.neverblink.jelly.core.proto.v1.{RdfStreamFrame, RdfStreamReceived, RdfStreamSubscribe}
++import eu.neverblink.jelly.grpc.{RdfStreamServer, RdfStreamService}
++import eu.neverblink.jelly.jmh.messages.MessageData
++import eu.neverblink.jelly.jmh.messages.MessageMethods.JellyMethod
++import org.apache.kafka.clients.producer.{KafkaProducer, ProducerConfig, ProducerRecord}
++import org.apache.kafka.common.serialization.ByteArraySerializer
++import org.apache.pekko.NotUsed
++import org.apache.pekko.actor.typed.ActorSystem
++import org.apache.pekko.actor.typed.scaladsl.Behaviors
++import org.apache.pekko.http.scaladsl.Http
++import org.apache.pekko.http.scaladsl.model.{HttpRequest, HttpResponse}
++import org.apache.pekko.stream.scaladsl.Source
++import org.apache.pekko.stream.{BoundedSourceQueue, Materializer, QueueOfferResult, SystemMaterializer}
++
++import java.time.Duration as JDuration
++import java.util.Properties
++import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
++import java.util.concurrent.locks.LockSupport
++import scala.collection.mutable
++import scala.concurrent.duration.*
++import scala.concurrent.{Await, Future, Promise}
++
++/** The process that writes messages and sends them. See network-bench/README.md for the protocol
++  * between the two processes.
++  */
++final class Sender(config: Config):
++  private val messages = Messages(MessageData.load(config.dataset, config.limit))
++  private val control = Control.connect(config.receiver, config.controlPort)
++
++  // What the receiver has reported so far
++  private val receivedBytes = AtomicLong()
++  private val receivedMessages = AtomicLong()
++  @volatile private var stopped = false
++  private val failure = AtomicReference[Throwable]()
++
++  // Counted by the sending side
++  private val sentBytes = AtomicLong()
++  private val sentRecords = AtomicLong()
++  private var waitedNanos = 0L
++
++  private final case class Snapshot(cpu: Long, gc: Long, tx: Long, bytes: Long, time: Long)
++  private def snapshot() = Snapshot(
++    ProcessStats.cpuNanos,
++    ProcessStats.gcMillis,
++    ProcessStats.txBytes,
++    sentBytes.get,
++    System.nanoTime(),
++  )
++  @volatile private var begin: Snapshot = snapshot()
++  @volatile private var end: Snapshot = begin
++
++  /** Listens to the receiver until it says that the measurement is over. */
++  private def listen(): Thread =
++    Thread.ofPlatform().daemon().start(() =>
++      try
++        while !stopped do
++          control.receive() match
++            case ("P", progress) =>
++              val space = progress.indexOf(' ')
++              receivedBytes.set(progress.take(space).toLong)
++              receivedMessages.set(progress.drop(space + 1).toLong)
++            case ("B", _) => begin = snapshot()
++            case ("E", _) =>
++              end = snapshot()
++              stopped = true
++            case (other, _) => throw IllegalStateException(s"unexpected $other")
++      catch
++        case e: Throwable =>
++          failure.compareAndSet(null, e)
++          stopped = true,
++    )
++
++  private lazy val readyMade: Array[Array[Byte]] =
++    val records = mutable.ArrayBuffer.empty[Array[Byte]]
++    val encoder = ByteEncoder(config.method, messages, config.gzip)
++    for k <- 0 until messages.size do encoder.encode(k, records += _)
++    records.toArray
++
++  private def byteEncoder(gzip: Boolean): ByteEncoder =
++    if config.task == Task.Limit then ByteEncoder.readyMade(readyMade)
++    else ByteEncoder(config.method, messages, gzip)
++
++  private val lastMessage: Long =
++    if config.task == Task.Check then 2L * messages.size else Long.MaxValue
++
++  // ------------------------------------------------------------ latency schedule
++
++  private var worstStart = 0L
++
++  /** Sends bursts, first as fast as the receiver takes them, as warm-up, and then at fixed times.
++    * The latency of a message counts from the time its burst should have been sent.
++    */
++  private def runSchedule(send: Long => Unit): Unit =
++    var next = 0L
++    val warmupEnd = System.nanoTime() + config.warmupNanos
++    while System.nanoTime() < warmupEnd && !stopped do
++      for _ <- 0 until config.burst do
++        send(next)
++        next += 1
++      while receivedMessages.get < next && !stopped do Thread.onSpinWait()
++    // Let everything settle, so that the first bursts do not meet leftovers of the warm-up
++    System.gc()
++    Thread.sleep(500)
++    val start = System.nanoTime() + 500_000_000L
++    control.send(s"T $next $start")
++    var tick = 0
++    while tick < config.ticks && !stopped do
++      val planned = start + tick * config.intervalNanos
++      // Never sleeps: waking up can take more than a millisecond, which would count as latency
++      while System.nanoTime() < planned do Thread.onSpinWait()
++      worstStart = math.max(worstStart, System.nanoTime() - planned)
++      var i = 0
++      while i < config.burst do
++        send(next)
++        next += 1
++        i += 1
++      tick += 1
++
++  // ------------------------------------------------------------ Kafka
++
++  private def runKafka(): Unit =
++    val properties = Properties()
++    def set(key: String, value: Any): Unit = properties.put(key, value.toString)
++    set(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, config.broker)
++    set(ProducerConfig.ACKS_CONFIG, "all")
++    set(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true)
++    set(ProducerConfig.BATCH_SIZE_CONFIG, 1 << 20)
++    set(ProducerConfig.LINGER_MS_CONFIG, if config.task == Task.Latency then 0 else 5)
++    set(ProducerConfig.COMPRESSION_TYPE_CONFIG, "none")
++    set(ProducerConfig.MAX_REQUEST_SIZE_CONFIG, 32 << 20)
++    set(ProducerConfig.BUFFER_MEMORY_CONFIG, 64L << 20)
++    // -1: sized by the operating system. The default of 128 KB would allow only about 50 Mbit/s
++    // with a round trip of 20 ms.
++    set(ProducerConfig.SEND_BUFFER_CONFIG, -1)
++    set(ProducerConfig.RECEIVE_BUFFER_CONFIG, -1)
++    val producer = KafkaProducer(properties, ByteArraySerializer(), ByteArraySerializer())
++    val encoder = byteEncoder(config.gzip)
++    val emit: Array[Byte] => Unit = bytes => {
++      producer.send(
++        ProducerRecord[Array[Byte], Array[Byte]](config.topic, 0, null, bytes),
++        (_, error) =>
++          if error != null && !stopped then
++            failure.compareAndSet(null, error)
++            stopped = true,
++      )
++      sentBytes.lazySet(sentBytes.get + bytes.length)
++      sentRecords.lazySet(sentRecords.get + 1)
++    }
++    control.send("READY")
++    control.expect("GO")
++    val listener = listen()
++    try
++      if config.task == Task.Latency then
++        runSchedule(k => encoder.encode(k, emit))
++        producer.flush()
++      else
++        var k = 0L
++        while !stopped && k < lastMessage do
++          encoder.encode(k, emit)
++          k += 1
++          if sentBytes.get - receivedBytes.get > Config.maxBehind then
++            val from = System.nanoTime()
++            while !stopped && sentBytes.get - receivedBytes.get > Config.maxBehind do
++              LockSupport.parkNanos(50_000)
++            waitedNanos += System.nanoTime() - from
++        if !stopped then producer.flush()
++      listener.join(120_000)
++    finally producer.close(JDuration.ZERO)
++
++  // ------------------------------------------------------------ gRPC
++
++  private def runGrpc(): Unit =
++    given system: ActorSystem[Nothing] = ActorSystem(Behaviors.empty, "sender")
++    given Materializer = SystemMaterializer(system).materializer
++    val queue = Promise[BoundedSourceQueue[Long]]()
++    // The numbers of the messages to send, asked for by the stream or given by the schedule
++    def numbers(): Source[Long, NotUsed] =
++      if config.task == Task.Latency then
++        Source.queue[Long](1 << 16).mapMaterializedValue { q =>
++          queue.success(q)
++          NotUsed
++        }
++      else
++        // At the end, keep the stream open until the receiver has everything
++        Source.fromIterator(() =>
++          Iterator.iterate(0L)(_ + 1).takeWhile(k => !stopped && k < lastMessage),
++        ).concat(if config.task == Task.Check then Source.maybe[Long] else Source.empty)
++
++    if config.jellyService then
++      val service = new RdfStreamService:
++        override def subscribeRdf(in: RdfStreamSubscribe): Source[RdfStreamFrame, NotUsed] =
++          val encoder = FrameEncoder(config.method.asInstanceOf[JellyMethod], messages)
++          numbers().mapConcat { k =>
++            val frames = encoder.encode(k)
++            frames.foreach { frame =>
++              sentBytes.lazySet(sentBytes.get + frame.getSerializedSize)
++              sentRecords.lazySet(sentRecords.get + 1)
++            }
++            frames
++          }
++        override def publishRdf(in: Source[RdfStreamFrame, NotUsed]): Future[RdfStreamReceived] =
++          Future.failed(UnsupportedOperationException())
++      val options = RdfStreamServer.Options("0.0.0.0", config.grpcPort, enableGzip = config.gzip)
++      Await.result(RdfStreamServer(options, service).run(), 20.seconds)
++    else
++      val handler = ByteStreamService.handler(() => {
++        // gRPC compresses each message itself, so the encoder does not. Ready-made records are the
++        // exception, but they are only used without compression.
++        val encoder = byteEncoder(gzip = false)
++        val records = mutable.ArrayBuffer.empty[Array[Byte]]
++        numbers().mapConcat { k =>
++          records.clear()
++          encoder.encode(k, records += _)
++          records.foreach { bytes =>
++            sentBytes.lazySet(sentBytes.get + bytes.length)
++            sentRecords.lazySet(sentRecords.get + 1)
++          }
++          records.toList
++        }
++      })
++      // As in RdfStreamServer: without this header, the server does not compress
++      val withGzipOption: HttpRequest => Future[HttpResponse] =
++        if config.gzip then handler
++        else r => handler(r.withHeaders(r.headers.filterNot(_.lowercaseName == "grpc-accept-encoding")))
++      Await.result(
++        Http().newServerAt("0.0.0.0", config.grpcPort).bind(withGzipOption),
++        20.seconds,
++      )
++    if config.task == Task.Limit then
++      val _ = readyMade.length
++    control.send("READY")
++    control.expect("GO")
++    val listener = listen()
++    if config.task == Task.Latency then
++      val q = Await.result(queue.future, 30.seconds)
++      runSchedule(k =>
++        if q.offer(k) != QueueOfferResult.Enqueued then
++          throw IllegalStateException("the queue is full"),
++      )
++    listener.join()
++
++  def run(): Unit =
++    val passStatements = messages.statements
++    config.transport match
++      case Transport.Kafka => runKafka()
++      case Transport.Grpc => runGrpc()
++    if failure.get != null then throw failure.get
++    val seconds = (end.time - begin.time) / 1e9
++    control.send("S " + Json.obj(
++      "pass_messages" -> messages.size,
++      "pass_statements" -> passStatements,
++      "pass_records" -> (if config.task == Task.Limit then readyMade.length else -1),
++      "cpu_cores" -> (end.cpu - begin.cpu) / 1e9 / seconds,
++      "gc_ms" -> (end.gc - begin.gc),
++      "interface_tx_bytes" -> (end.tx - begin.tx),
++      "sent_bytes" -> (end.bytes - begin.bytes),
++      "seconds" -> seconds,
++      "waited_for_receiver_s" -> waitedNanos / 1e9,
++      "worst_burst_start_us" -> worstStart / 1000.0,
++    ))
+diff --git a/network-bench/src/main/scala/eu/neverblink/jelly/pekko/stream/MessageFrames.scala b/network-bench/src/main/scala/eu/neverblink/jelly/pekko/stream/MessageFrames.scala
+new file mode 100644
+index 00000000..0fe2f08c
+--- /dev/null
++++ b/network-bench/src/main/scala/eu/neverblink/jelly/pekko/stream/MessageFrames.scala
+@@ -0,0 +1,51 @@
++package eu.neverblink.jelly.pekko.stream
++
++import eu.neverblink.jelly.core.memory.RowBuffer
++import eu.neverblink.jelly.core.proto.v1.{RdfStreamFrame, RdfStreamOptions}
++import eu.neverblink.jelly.core.{JellyConstants, JellyConverterFactory, ProtoEncoder}
++import eu.neverblink.jelly.pekko.stream.impl.ColumnFrameWriter
++
++import scala.annotation.nowarn
++import scala.jdk.CollectionConverters.*
++
++/** Turns messages into frames one at a time, in the same way as [[EncoderFlow]] does for graphs and
++  * datasets without a size limiter: Jelly-RDF 1.2 through the library's own ColumnFrameWriter (which
++  * is private to this package), Jelly-RDF 1.1 through ProtoEncoder.
++  *
++  * EncoderFlow itself starts a new Jelly stream only for a new Pekko stream. The benchmark needs a
++  * new Jelly stream after each pass over the data, within one gRPC call.
++  *
++  * @param write
++  *   writes the statements of one message, given a function for one statement (the graph is null for
++  *   triples)
++  */
++@nowarn("cat=deprecation")
++final class MessageFrames[TNode](options: RdfStreamOptions, quads: Boolean)(using
++    factory: JellyConverterFactory[TNode, ?, ?, ?],
++):
++  type Statement = (TNode, TNode, TNode, TNode) => Unit
++
++  private val writer =
++    if JellyConstants.requestsRowLayout(options.getVersion) then null
++    else ColumnFrameWriter[TNode](options, None)
++  private val buffer = RowBuffer.newLazyImmutable(16)
++  private val rowEncoder =
++    if writer != null then null
++    else factory.encoder(ProtoEncoder.Params.of(options, false, buffer))
++  private val statement: Statement =
++    if writer != null then
++      if quads then writer.quad(_, _, _, _) else (s, p, o, _) => writer.triple(s, p, o)
++    else if quads then rowEncoder.handleQuad(_, _, _, _)
++    else (s, p, o, _) => rowEncoder.handleTriple(s, p, o)
++
++  def message(write: Statement => Unit): Seq[RdfStreamFrame] =
++    if writer != null then
++      writer.write {
++        write(statement)
++        writer.endGroup()
++      }
++    else
++      write(statement)
++      val frame = RdfStreamFrame.newInstance()
++      buffer.getRows.asScala.foreach(frame.addRows)
++      frame :: Nil
